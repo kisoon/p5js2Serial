@@ -18,6 +18,113 @@
 
 ---
 
+## 쉬운 데이터 송수신 (v0.2.0)
+
+기존 API는 그대로 사용할 수 있습니다. 새 `readData()` / `sendData()`는 한 줄을 하나의 패킷으로 취급하며, 개수와 자료형을 직접 지정할 수 있습니다.
+
+### 1. Arduino → p5.js: 개수와 자료형 선택
+
+```js
+// 아래 중 필요한 형식 하나를 선택합니다. 호출할 때마다 다음 패킷을 꺼냅니다.
+const value = serial.readData(1, 'number');                  // 512 또는 null
+const values = serial.readData(2, 'number');                 // [512, 300] 또는 null
+const message = serial.readData(1, 'string');                // 'hello' 또는 null
+const mixed = serial.readData(2, ['number', 'string']);       // [512, 'sensor'] 또는 null
+const pressed = serial.readData(1, 'boolean');               // true / false / null
+```
+
+- 개수 1이면 단일 값, 2개 이상이면 배열입니다. 기본값은 `readData(1, 'number')`입니다.
+- 문자 한 글자도 `'string'`으로 받습니다. 숫자처럼 보이는 문자열 `'001'`을 유지하려면 `'string'`을 지정하세요.
+- 새 패킷이 없거나 형식이 잘못됐으면 `null`입니다. **0·빈 문자열·false도 유효한 값이므로 `if (value !== null)`로 확인**하세요.
+- 자료형은 `'number'`, `'string'`, `'boolean'`입니다. 혼합 데이터는 필드별 자료형 배열을 사용합니다. 개수·형식 오류는 `error` 이벤트로 알리고 해당 패킷을 소비합니다. 잘못된 API 인수는 `TypeError`를 던집니다.
+- 숫자는 유한한 십진수(소수·지수 포함)이며, boolean은 `true/false` 또는 `1/0`입니다. `readData()`는 `readLine()`과 같은 수신 버퍼를 소비하므로 같은 패킷에 두 메서드를 함께 사용하지 마세요.
+
+`draw()`에서 숫자 2개 받기:
+
+```js
+let serial;
+let sensors = [0, 0];
+function setup() {
+  createCanvas(400, 300);
+  serial = createSerial();
+  createSerialButton(serial);
+}
+function draw() {
+  const received = serial.readData(2, 'number');
+  if (received !== null) sensors = received;
+  background(30);
+  text(sensors.join(', '), 20, 40);
+}
+```
+
+### 2. p5.js → Arduino: 값만 보내기
+
+```js
+serial.sendData(mouseX);                    // 숫자 1개
+serial.sendData(key);                       // 문자/문자열 1개
+serial.sendData(mouseX, mouseY);            // 숫자 2개
+serial.sendData(mouseX, key);               // 숫자 + 문자열
+serial.sendData([mouseX, mouseY]);           // 배열도 가능
+```
+
+호출은 연결 후 수행하세요. `sendData()`는 기존 전송 메서드와 동일한 `Promise<boolean>`을 반환합니다. 불필요한 전송을 줄이려면 값이 바뀔 때만 보내세요. `true`는 Arduino의 명령 실행 확인이 아닙니다.
+
+### 3. Arduino 보조 라이브러리 설치
+
+저장소를 내려받아 **`arduino/P5Serial2` 폴더 전체**를 Arduino 스케치북의 **`libraries/P5Serial2`**에 복사한 뒤 IDE를 다시 여세요. 스케치북 경로는 Arduino IDE 설정에서 확인합니다. `libraries/P5Serial2/src/P5Serial2.h` 형태가 되어야 합니다.
+
+숫자 2개 보내기:
+
+```cpp
+#include <P5Serial2.h>
+P5Serial2 data(Serial);
+void setup() { Serial.begin(9600); }
+void loop() {
+  data.sendData(analogRead(A0), analogRead(A1));
+  // 1개만 보낼 때: data.sendData(analogRead(A0));
+  // 문자열: data.sendData("hello");
+  // 혼합: data.sendData(analogRead(A0), "sensor");
+  delay(20);
+}
+```
+
+p5에서 보낸 숫자·키보드 문자열 2개 받기:
+
+```cpp
+#include <P5Serial2.h>
+P5Serial2 data(Serial);
+void setup() {
+  Serial.begin(9600);
+  pinMode(9, OUTPUT); // Uno PWM 핀
+}
+void loop() {
+  if (data.readData(2) && data.isNumber(0)) {
+    int brightness = (int)constrain(data.number(0), 0, 255);
+    const char* keyText = data.text(1);
+    analogWrite(9, brightness);
+    // keyText 사용 예: strcmp(keyText, "a") == 0
+  }
+}
+```
+
+- **1개 수신:** `if (data.readData(1))`에서 `data.number()` 또는 `data.text()`를 사용합니다.
+- **2개 수신:** `if (data.readData(2))`에서 인덱스 `0`, `1`로 접근합니다.
+- `data.isNumber(i)`로 숫자를 검증하고 `data.number(i)`로 읽습니다. 잘못된 숫자는 `NaN`입니다. boolean은 `data.isBoolean(i)` / `data.boolean(i)`를 사용하세요.
+- `data.readData()`는 줄바꿈을 기다리며 멈추지 않습니다. `loop()`에서 반복 호출하세요. 패킷이 완성되고 개수가 맞을 때만 `true`입니다. `data.error()`는 마지막 호출의 형식/길이 오류를 반환하며, 정상 또는 데이터 대기 중에는 빈 문자열입니다.
+- `data.text()` 포인터는 다음 `readData()` 호출 전까지만 유효합니다. 오래 보관하려면 `String(data.text(i))` 등으로 복사하세요.
+- 보조 라이브러리는 **최대 8개 필드, 줄바꿈 제외 160바이트**를 받습니다. UTF-8 한글은 여러 바이트입니다. 초과 패킷은 통째로 버립니다. NUL 문자는 지원하지 않습니다. Arduino의 `sendData()`는 `Stream.print()`를 사용하므로 전송은 동기식이며 소수 정밀도도 Arduino 기본 출력 규칙을 따릅니다.
+
+### 예제 및 통신 규칙
+
+- [`05_easy_sensor`](examples/05_easy_sensor): Arduino와 p5의 `SENSOR_COUNT`를 1 또는 2로 맞춰 센서 수를 선택합니다. Uno 기준 가변저항은 A0/A1에 연결합니다.
+- [`06_easy_two_way`](examples/06_easy_two_way): A0 센서와 문자열을 받고, 마우스 밝기와 키보드 문자열을 보냅니다. Uno의 D9에 저항을 거쳐 LED를 연결합니다. 키 `a`를 누르면 내장 LED가 켜집니다.
+
+한 줄 = 한 패킷, 쉼표 = 필드 구분입니다. 문자열 속 쉼표·역슬래시·줄바꿈은 양쪽 `sendData()`가 자동 이스케이프하고 수신 시 복원합니다. 일반 RFC CSV의 따옴표 규칙은 사용하지 않습니다. 기존 Arduino `Serial.println(123)` / 단순 숫자 CSV도 `readData()`로 받을 수 있습니다. 문자열을 직접 조립할 때는 이스케이프가 필요하므로 새 `sendData()` 사용을 권장합니다. 자료형 정보 자체는 전송하지 않으며 수신 쪽에서 지정합니다.
+
+수신 지연·기존 바이트 버퍼 초과·통신 오류 시 무손실은 보장하지 않습니다. 중요한 명령은 응답 확인·재전송을 별도로 설계하세요.
+
+---
+
 ## 0. 설치
 
 **방법 A — CDN (가장 간단, 파일 다운로드 불필요)**
@@ -317,3 +424,9 @@ void loop() {
 - 기존 전송은 남은 `bootDelay` + 최대 1초 동안 기다립니다. 이후 미완료 전송은 `false`로 처리하고 포트 정리를 시도합니다.
 - 스트림 abort·읽기 취소·포트 종료에는 추가 500ms의 대기 한도가 있습니다. 이 시간을 넘기면 `close()`는 `false`를 반환하고 `error` 이벤트로 `TimeoutError`를 알립니다. 타이머 지연은 브라우저 스케줄링에 따라 달라질 수 있습니다.
 - 시간 초과가 실제 하드웨어 포트 해제를 뜻하지는 않습니다. 정리는 백그라운드에서 계속하며, 완료될 때까지 `state`는 `closing`이고 새 연결은 거절됩니다. 브라우저나 장치가 계속 응답하지 않으면 페이지 재시작·장치 재연결이 필요할 수 있습니다.
+
+## 개발 검증
+
+- JavaScript: `node --test tests/*.test.cjs` (Node.js 18 이상).
+- Arduino 보조 코드 호스트 검사: `g++ -std=c++11 -Wall -Wextra -Werror -Itests/arduino-mock -Iarduino/P5Serial2/src tests/arduino-data.cpp -o /tmp/p5serial2-test && /tmp/p5serial2-test`.
+- C++ 검사는 모의 Arduino Stream을 사용합니다. AVR/보드별 Arduino 컴파일이나 실제 USB 통신 시험을 대신하지 않습니다.
