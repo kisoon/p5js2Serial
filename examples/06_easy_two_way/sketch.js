@@ -21,15 +21,13 @@ function keyReleased() {
   serial.sendData('');
 }
 
+function receiveData(numberText, labelText = '') {
+  sensor = int(numberText);
+  label = labelText;
+}
+
 function draw() {
-  const values = serial.readDatas();
-  if (values !== null) {
-    sensor = int(values[0]);
-    label = '';
-    if (values.length >= 2) {
-      label = values[1];
-    }
-  }
+  serial.readDatas(receiveData);
   background(30);
   fill(255);
   textSize(17);

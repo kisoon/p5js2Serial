@@ -77,3 +77,19 @@ test('readDatas rejects invalid fields and resumes at the next packet', () => {
   assert.equal(errors.length, 6);
   assert.deepEqual(s.readDatas('int', 'char'), [0, '한']);
 });
+
+test('readDatas callback only receives complete valid packets, one per call', () => {
+  const s = new Serial();
+  const packets = [];
+  const receive = (...values) => packets.push(values);
+  feed(s, '007,A,조도');
+  assert.equal(s.readDatas(receive), null);
+  feed(s, '\\, 센서\r\ninvalid\\q\n1,B\n0\n\n');
+  assert.deepEqual(s.readDatas(receive), ['007', 'A', '조도, 센서']);
+  assert.equal(s.readDatas(receive), null);
+  s.readDatas(receive);
+  s.readDatas(receive);
+  s.readDatas(receive);
+  assert.equal(s.readDatas(receive), null);
+  assert.deepEqual(packets, [['007', 'A', '조도, 센서'], ['1', 'B'], ['0'], ['']]);
+});

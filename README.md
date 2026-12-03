@@ -30,45 +30,49 @@ Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readD
 | `data.sendData("007", 'A');` | `["007", "A"]` | 2 |
 | `data.sendData("007", 'A', "조도, 센서");` | `["007", "A", "조도, 센서"]` | 3 |
 
-**센서값 하나만 받을 때** Arduino에서 `data.sendData(analogRead(A0));`로 보내면 먼저 `"512"` 같은 문자열이 도착합니다. p5.js에서는 숫자가 필요한 줄에서 `int()`로 변환합니다.
+**센서값 하나만 받을 때** Arduino에서 `data.sendData(analogRead(A0));`로 보냅니다. p5.js에서는 `draw()`에서 `serial.readDatas(receiveData)`를 호출합니다. 읽을 줄이 있어야 라이브러리가 `receiveData`를 실행하므로 스케치에 `if`를 쓸 필요가 없습니다.
 
 ```js
+let serial;
 let num = 0;
 
-function draw() {
-  const values = serial.readDatas();
-  if (values !== null) {
-    num = int(values[0]);
-  }
+function setup() {
+  createCanvas(200, 200);
+  serial = createSerial();
+  createSerialButton(serial);
+}
 
+function draw() {
+  serial.readDatas(receiveData);
   background(240);
   circle(100, 100, map(num, 0, 1023, 10, 180));
 }
-```
 
-`num`을 `draw()` 밖에서 선언하면 새 줄이 도착할 때만 값을 갱신하고, 나머지 프레임에도 마지막 센서값으로 그릴 수 있습니다.
-
-**숫자·한 글자·문장을 함께 받을 때**도 같은 방식으로 한 번 읽고 각 값을 이름 붙인 변수에 담습니다. p5.js에서 한 글자와 문장은 모두 문자열이므로 그대로 사용하세요.
-
-```js
-const values = serial.readDatas();  // draw() 안에서 호출
-if (values !== null) {
-  let num = int(values[0]);  // "007" → 7
-  let letter = '';
-  let message = '';
-
-  if (values.length >= 2) {
-    letter = values[1];      // 두 번째 값 "A"
-  }
-  if (values.length >= 3) {
-    message = values[2];     // 세 번째 값 "조도, 센서"
-  }
-  text(letter + ' ' + message, 20, 30);
-  circle(100, 100, num);
+function receiveData(numberText) {
+  num = int(numberText);  // "512" → 512
 }
 ```
 
-`''`는 글자가 하나도 없는 문자열입니다. 두 번째 값이 오면 `letter`에, 세 번째 값까지 오면 `message`에 저장합니다. [05 센서 예제](examples/05_easy_sensor)에서는 세 변수를 `draw()` 밖에 두고 이번에 받은 값의 개수도 화면에 표시합니다.
+새 데이터가 도착하기 전에는 `num`의 시작값인 0으로 그립니다. 이후에는 다음 줄이 올 때까지 마지막 센서값으로 계속 그립니다.
+
+**숫자·한 글자·문장을 함께 받을 때** 위 코드에 아래 두 변수를 추가하고 `receiveData`를 교체하세요. Arduino가 보낸 값이 순서대로 함수에 들어옵니다.
+
+```js
+let letter = '';
+let message = '';
+
+function receiveData(numberText, letterText = '', messageText = '') {
+  num = int(numberText);
+  letter = letterText;
+  message = messageText;
+}
+```
+
+`letterText = ''`는 두 번째 값이 생략되면 빈 문자열을 사용한다는 뜻입니다. 세 값을 보내다가 한 값만 보내면 이전 문자와 문장도 비워집니다. [05 센서 예제](examples/05_easy_sensor)에서 보낸 개수와 결과를 화면으로 확인할 수 있습니다.
+
+#### 배열로 직접 읽기
+
+`serial.readDatas()`는 다음 한 줄을 문자열 배열로 반환합니다. 완성된 줄이 없으면 `null`입니다. `serial.readDatas(receiveData)`는 같은 버퍼에서 한 줄을 꺼내 각 값을 함수에 전달합니다. 두 방식 모두 호출당 최대 한 줄을 읽습니다.
 
 #### 수신 시 자료형을 검사하는 옵션
 
@@ -309,6 +313,7 @@ serial = createSerial({ baudRate: 115200, filters: 'arduino' });
 |---|---|---|
 | `lastLine()` | `string \| null` | **가장 최근에 받은 한 줄**. 버퍼를 소모하지 않음 → `draw()`에서 센서값 표시에 가장 편함 |
 | `lastNumbers(sep?)` | `number[]` | `lastLine()`을 숫자 배열로. `"12,34,56"` → `[12, 34, 56]` |
+| `readDatas(receiveData)` | 배열 또는 `null` | 새 줄을 읽으면 각 값을 문자열로 수신 함수에 전달 |
 | `readDatas(...types)` | 배열 또는 `null` | 다음 한 줄의 개수 자동 인식, 지정하지 않은 위치는 문자열 |
 | `readLine()` | `string \| null` | 다음 한 줄 꺼내기 (없으면 `null`). `\r\n` 자동 제거 |
 | `readLines()` | `string[]` | 쌓인 줄 모두 꺼내기 |

@@ -24,8 +24,6 @@ class P5Serial2 {
     return false;
   }
 
-  bool readFields() { return readDatas(); } // Earlier method name
-
   size_t fieldCount() const { return count; }
 
   // Accept any field count up to MAX_FIELDS. Parsing is shared with readData().
