@@ -44,3 +44,36 @@ test('validates configuration before consuming a packet and validates writes', (
   for (const value of [NaN, Infinity, null, {}, '\0']) assert.throws(() => s.sendData(value), TypeError);
   assert.throws(() => s.sendData(), TypeError);
 });
+
+test('readFields detects each packet size and preserves untyped text', () => {
+  const s = new Serial();
+  feed(s, '007\n 1 ,\n0,A,한글\\, 이름\r\n\n');
+  assert.deepEqual(s.readFields(), ['007']);
+  assert.deepEqual(s.readFields(), [' 1 ', '']);
+  assert.deepEqual(s.readFields('int', 'char'), [0, 'A', '한글, 이름']);
+  assert.deepEqual(s.readFields(), ['']);
+  assert.equal(s.readFields(), null);
+});
+
+test('same positional types accept one, two or three fields across byte chunks', () => {
+  const s = new Serial();
+  const read = () => s.readFields('int', 'char', 'string');
+  const bytes = new TextEncoder().encode('007\n-2,😀\n+3,가, end \r\n');
+  s._onBytes(bytes.slice(0, 1));
+  assert.equal(read(), null);
+  for (const byte of bytes.slice(1)) s._onBytes(Uint8Array.of(byte));
+  assert.deepEqual(read(), [7]);
+  assert.deepEqual(read(), [-2, '😀']);
+  assert.deepEqual(read(), [3, '가', ' end ']);
+});
+
+test('readFields rejects invalid fields and resumes at the next packet', () => {
+  const s = new Serial();
+  const errors = [];
+  s.on('error', e => errors.push(e));
+  feed(s, '12abc\n1.5\n9007199254740992\n4,\n5,ab\n6,\\q\n0,한\n');
+  assert.throws(() => s.readFields('integer'), TypeError);
+  for (let i = 0; i < 6; i++) assert.equal(s.readFields('int', 'char'), null);
+  assert.equal(errors.length, 6);
+  assert.deepEqual(s.readFields('int', 'char'), [0, '한']);
+});

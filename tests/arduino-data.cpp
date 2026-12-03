@@ -18,5 +18,14 @@ int main() {
  stream.input="bad\\q\n7\n"; assert(!data.readData()); assert(data.readData()); assert(data.number()==7);
  stream.input="trailing\\\n"; assert(!data.readData());
  stream.input="0x12\n"; assert(data.readData()); assert(!data.isNumber());
+ stream.input="399,0\n1\n\n0,A,센서\\, A0\n";
+ assert(data.readFields() && data.fieldCount()==2 && data.number()==399 && data.number(1)==0);
+ assert(data.readFields() && data.fieldCount()==1 && !strcmp(data.text(),"1"));
+ assert(data.readFields() && data.fieldCount()==1 && !strcmp(data.text(),""));
+ assert(data.readFields() && data.fieldCount()==3 && !strcmp(data.text(2),"센서, A0"));
+ stream.input="1,2,3,4,5,6,7,8,9\n7";
+ assert(!data.readFields() && data.fieldCount()==0);
+ assert(!data.readFields());
+ stream.input=",8\r\n"; assert(data.readFields() && data.fieldCount()==2 && data.number(1)==8);
  std::cout << "Arduino helper host tests PASS\n";
 }

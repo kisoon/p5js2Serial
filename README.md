@@ -18,56 +18,54 @@
 
 ---
 
-## 쉬운 데이터 송수신 (v0.2.0)
+## 처음 쓰는 Arduino ↔ p5.js 통신
 
-기존 API는 그대로 사용할 수 있습니다. 새 `readData()` / `sendData()`는 한 줄을 하나의 패킷으로 취급하며, 개수와 자료형을 직접 지정할 수 있습니다.
+### 1. Arduino에서 보내고 p5.js에서 읽기
 
-### 1. Arduino → p5.js: 개수와 자료형 선택
+Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readFields()`는 한 줄의 값을 **모두 문자열로 담은 배열**을 반환합니다. `values.length`가 이번에 받은 값의 개수입니다. 한 개를 보내도 같은 방법으로 읽습니다.
+
+| Arduino 코드 | p5에서 `readFields()`로 읽은 값 | 개수 |
+|---|---|---|
+| `data.sendData("007");` | `["007"]` | 1 |
+| `data.sendData("007", 'A');` | `["007", "A"]` | 2 |
+| `data.sendData("007", 'A', "조도, 센서");` | `["007", "A", "조도, 센서"]` | 3 |
+
+첫 값을 계산에 쓰고 싶다면 읽을 때 자료형을 적으세요. 아래 코드는 위 세 줄 중 어느 줄을 보내도 동작합니다.
 
 ```js
-// 아래 중 필요한 형식 하나를 선택합니다. 호출할 때마다 다음 패킷을 꺼냅니다.
-const value = serial.readData(1, 'number');                  // 512 또는 null
-const values = serial.readData(2, 'number');                 // [512, 300] 또는 null
-const message = serial.readData(1, 'string');                // 'hello' 또는 null
-const mixed = serial.readData(2, ['number', 'string']);       // [512, 'sensor'] 또는 null
-const pressed = serial.readData(1, 'boolean');               // true / false / null
+function draw() {
+  const values = serial.readFields('int', 'char', 'string');
+  if (values === null) return;
+  // 세 값을 보냈다면 [7, 'A', '조도, 센서']
+  text(values.length + '개 수신', 20, 30);
+  circle(100, 100, values[0]);
+}
 ```
 
-- 개수 1이면 단일 값, 2개 이상이면 배열입니다. 기본값은 `readData(1, 'number')`입니다.
-- 문자 한 글자도 `'string'`으로 받습니다. 숫자처럼 보이는 문자열 `'001'`을 유지하려면 `'string'`을 지정하세요.
-- 새 패킷이 없거나 형식이 잘못됐으면 `null`입니다. **0·빈 문자열·false도 유효한 값이므로 `if (value !== null)`로 확인**하세요.
-- 자료형은 `'number'`, `'string'`, `'boolean'`입니다. 혼합 데이터는 필드별 자료형 배열을 사용합니다. 개수·형식 오류는 `error` 이벤트로 알리고 해당 패킷을 소비합니다. 잘못된 API 인수는 `TypeError`를 던집니다.
-- 숫자는 유한한 십진수(소수·지수 포함)이며, boolean은 `true/false` 또는 `1/0`입니다. `readData()`는 `readLine()`과 같은 수신 버퍼를 소비하므로 같은 패킷에 두 메서드를 함께 사용하지 마세요.
+- 자료형은 왼쪽부터 순서대로 적용합니다. `readFields('int')`는 첫 값만 정수로 바꾸고 나머지 값은 문자열로 돌려줍니다. 지정한 위치까지 값이 오지 않으면 받은 값까지만 반환합니다.
+- `int`는 부호를 포함할 수 있는 십진 정수이며 JavaScript의 안전한 정수 범위를 사용합니다. 소수는 `number`를 사용하세요. `char`는 유니코드 코드 포인트 한 개로 이루어진 문자열입니다. `string`은 빈 문자열·앞자리 0·공백도 보존합니다. `boolean`은 `true/false` 또는 `1/0`을 받습니다.
+- 완성된 줄이 없으면 `null`입니다. 지정한 형식과 다른 줄도 `null`을 반환하고 `error` 이벤트를 발생시킵니다. 예를 들어 `int` 자리에 `12abc`가 오면 그 줄을 건너뜁니다.
+- 기존 스케치의 `readData()`는 숫자 한 개를, `readData(2, 'number')`는 정확히 두 숫자를 읽습니다. `readFields()`, `readData()`, `readLine()`은 같은 수신 버퍼에서 각각 다음 줄을 꺼냅니다. 한 줄은 한 번 읽고 변수에 담아 사용하세요.
 
-`draw()`에서 숫자 2개 받기:
+### 2. p5.js에서 마우스와 키보드 보내기
+
+연결 후 캔버스를 누르면 좌표 두 개, 키를 누르면 키 이름 한 개를 보냅니다. 쉼표와 줄바꿈은 라이브러리가 붙입니다.
 
 ```js
 let serial;
-let sensors = [0, 0];
 function setup() {
-  createCanvas(400, 300);
+  const canvas = createCanvas(400, 300);
   serial = createSerial();
   createSerialButton(serial);
+  canvas.mousePressed(() => serial.sendData(mouseX, mouseY));
 }
-function draw() {
-  const received = serial.readData(2, 'number');
-  if (received !== null) sensors = received;
-  background(30);
-  text(sensors.join(', '), 20, 40);
+
+function keyPressed() {
+  serial.sendData(key);
 }
 ```
 
-### 2. p5.js → Arduino: 값만 보내기
-
-```js
-serial.sendData(mouseX);                    // 숫자 1개
-serial.sendData(key);                       // 문자/문자열 1개
-serial.sendData(mouseX, mouseY);            // 숫자 2개
-serial.sendData(mouseX, key);               // 숫자 + 문자열
-serial.sendData([mouseX, mouseY]);           // 배열도 가능
-```
-
-호출은 연결 후 수행하세요. `sendData()`는 기존 전송 메서드와 동일한 `Promise<boolean>`을 반환합니다. 불필요한 전송을 줄이려면 값이 바뀔 때만 보내세요. `true`는 Arduino의 명령 실행 확인이 아닙니다.
+Arduino에서는 `data.readFields()`로 한 줄을 받은 다음 `data.fieldCount()`로 클릭(값 2개)과 키 입력(값 1개)을 구분합니다. 숫자 키 `1`도 키 입력으로 처리합니다. [06 양방향 예제](examples/06_easy_two_way)에는 키를 뗄 때 빈 문자열을 보내 내장 LED를 끄는 코드까지 있습니다.
 
 ### 3. Arduino 보조 라이브러리 설치
 
@@ -88,36 +86,37 @@ void loop() {
 }
 ```
 
-p5에서 보낸 숫자·키보드 문자열 2개 받기:
+마우스와 키 입력 받기 (위 p5 예제와 한 쌍):
 
 ```cpp
 #include <P5Serial2.h>
 P5Serial2 data(Serial);
 void setup() {
   Serial.begin(9600);
-  pinMode(9, OUTPUT); // Uno PWM 핀
+  pinMode(LED_BUILTIN, OUTPUT);
 }
 void loop() {
-  if (data.readData(2) && data.isNumber(0)) {
-    int brightness = (int)constrain(data.number(0), 0, 255);
-    const char* keyText = data.text(1);
-    analogWrite(9, brightness);
-    // keyText 사용 예: strcmp(keyText, "a") == 0
+  if (!data.readFields()) return;
+  if (data.fieldCount() == 2 && data.isNumber(0) && data.isNumber(1)) {
+    int x = data.number(0);
+    int y = data.number(1);
+    // 클릭한 위치 (x, y)를 작품에 사용하세요.
+  } else if (data.fieldCount() == 1) {
+    digitalWrite(LED_BUILTIN, strcmp(data.text(), "a") == 0 ? HIGH : LOW);
   }
 }
 ```
 
-- **1개 수신:** `if (data.readData(1))`에서 `data.number()` 또는 `data.text()`를 사용합니다.
-- **2개 수신:** `if (data.readData(2))`에서 인덱스 `0`, `1`로 접근합니다.
+- 값의 개수를 고정하려면 기존 `data.readData(1)`, `data.readData(2)`를 사용합니다.
 - `data.isNumber(i)`로 숫자를 검증하고 `data.number(i)`로 읽습니다. 잘못된 숫자는 `NaN`입니다. boolean은 `data.isBoolean(i)` / `data.boolean(i)`를 사용하세요.
 - `data.readData()`는 줄바꿈을 기다리며 멈추지 않습니다. `loop()`에서 반복 호출하세요. 패킷이 완성되고 개수가 맞을 때만 `true`입니다. `data.error()`는 마지막 호출의 형식/길이 오류를 반환하며, 정상 또는 데이터 대기 중에는 빈 문자열입니다.
-- `data.text()` 포인터는 다음 `readData()` 호출 전까지만 유효합니다. 오래 보관하려면 `String(data.text(i))` 등으로 복사하세요.
+- `data.text()` 포인터는 다음 `readFields()` 또는 `readData()` 호출 전까지만 유효합니다. 오래 보관하려면 `String(data.text(i))` 등으로 복사하세요.
 - 보조 라이브러리는 **최대 8개 필드, 줄바꿈 제외 160바이트**를 받습니다. UTF-8 한글은 여러 바이트입니다. 초과 패킷은 통째로 버립니다. NUL 문자는 지원하지 않습니다. Arduino의 `sendData()`는 `Stream.print()`를 사용하므로 전송은 동기식이며 소수 정밀도도 Arduino 기본 출력 규칙을 따릅니다.
 
 ### 예제 및 통신 규칙
 
-- [`05_easy_sensor`](examples/05_easy_sensor): Arduino와 p5의 `SENSOR_COUNT`를 1 또는 2로 맞춰 센서 수를 선택합니다. Uno 기준 가변저항은 A0/A1에 연결합니다.
-- [`06_easy_two_way`](examples/06_easy_two_way): A0 센서와 문자열을 받고, 마우스 밝기와 키보드 문자열을 보냅니다. Uno의 D9에 저항을 거쳐 LED를 연결합니다. 키 `a`를 누르면 내장 LED가 켜집니다.
+- [05 센서 수신](examples/05_easy_sensor)에서는 A0 센서값 뒤에 문자와 이름을 하나씩 추가해 보세요. p5 캔버스에 받은 값과 개수가 표시됩니다.
+- [06 양방향 통신](examples/06_easy_two_way)에서는 캔버스를 클릭한 X 위치로 Uno D9 LED의 밝기를 정합니다. D9에 저항과 LED를 직렬로 연결하세요. 키 `a`를 누르면 내장 LED가 켜지고 키를 놓으면 꺼집니다.
 
 한 줄 = 한 패킷, 쉼표 = 필드 구분입니다. 문자열 속 쉼표·역슬래시·줄바꿈은 양쪽 `sendData()`가 자동 이스케이프하고 수신 시 복원합니다. 일반 RFC CSV의 따옴표 규칙은 사용하지 않습니다. 기존 Arduino `Serial.println(123)` / 단순 숫자 CSV도 `readData()`로 받을 수 있습니다. 문자열을 직접 조립할 때는 이스케이프가 필요하므로 새 `sendData()` 사용을 권장합니다. 자료형 정보 자체는 전송하지 않으며 수신 쪽에서 지정합니다.
 
@@ -149,7 +148,10 @@ p5js2Serial/
 │  ├─ 01_read_sensor/        index.html, sketch.js, 01_read_sensor.ino
 │  ├─ 02_multi_values/       index.html, sketch.js, 02_multi_values.ino
 │  ├─ 03_led_control/        index.html, sketch.js, 03_led_control.ino
-│  └─ 04_two_way/            index.html, sketch.js, 04_two_way.ino
+│  ├─ 04_two_way/            index.html, sketch.js, 04_two_way.ino
+│  ├─ 05_easy_sensor/
+│  └─ 06_easy_two_way/
+├─ arduino/P5Serial2/         ← Arduino 보조 라이브러리 (예제 05, 06)
 └─ README.md
 ```
 
@@ -235,6 +237,8 @@ void loop()  { Serial.println(analogRead(A0)); delay(20); }
 | [`02_multi_values`](examples/02_multi_values) | 센서 여러 개(`"512,300,1"`)를 막대와 원으로 표시 | Arduino → p5 |
 | [`03_led_control`](examples/03_led_control) | 마우스 위치로 LED 밝기 조절 | p5 → Arduino |
 | [`04_two_way`](examples/04_two_way) | 가변저항으로 공 움직이기 + 클릭으로 LED 켜고 끄기 | 양방향 |
+| [05_easy_sensor](examples/05_easy_sensor) | 센서값·문자·문자열의 개수 자동 인식 | Arduino → p5 |
+| [06_easy_two_way](examples/06_easy_two_way) | 클릭 좌표·키 입력 전송, 센서값 수신 | 양방향 |
 
 **예제 실행 순서**
 1. 예제 폴더의 `.ino` 파일을 Arduino IDE로 열어 업로드 (시리얼 모니터는 닫기)
@@ -275,6 +279,7 @@ serial = createSerial({ baudRate: 115200, filters: 'arduino' });
 |---|---|---|
 | `lastLine()` | `string \| null` | **가장 최근에 받은 한 줄**. 버퍼를 소모하지 않음 → `draw()`에서 센서값 표시에 가장 편함 |
 | `lastNumbers(sep?)` | `number[]` | `lastLine()`을 숫자 배열로. `"12,34,56"` → `[12, 34, 56]` |
+| `readFields(...types)` | 배열 또는 `null` | 다음 한 줄의 개수 자동 인식, 지정하지 않은 위치는 문자열 |
 | `readLine()` | `string \| null` | 다음 한 줄 꺼내기 (없으면 `null`). `\r\n` 자동 제거 |
 | `readLines()` | `string[]` | 쌓인 줄 모두 꺼내기 |
 | `readNumbers(sep?)` | `number[] \| null` | 다음 한 줄을 숫자 배열로 |
@@ -294,6 +299,7 @@ serial = createSerial({ baudRate: 115200, filters: 'arduino' });
 
 | 메서드 | 보내는 데이터 |
 |---|---|
+| `sendData(a, b, ...)` | 값들을 한 줄로 전송. 각 값에 포함된 쉼표·줄바꿈을 자동 처리 |
 | `println(v)` | `"v\n"` |
 | `println(a, b, c)` | `"a,b,c\n"` (쉼표로 연결) |
 | `write('abc')` / `print('abc')` | 텍스트 그대로 |

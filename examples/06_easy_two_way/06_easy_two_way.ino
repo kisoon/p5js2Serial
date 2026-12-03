@@ -1,22 +1,24 @@
 #include <P5Serial2.h>
 P5Serial2 data(Serial);
 unsigned long lastSent = 0;
+
 void setup() {
   Serial.begin(9600);
   pinMode(LED_BUILTIN, OUTPUT);
-  pinMode(9, OUTPUT); // Uno: D9 -> resistor -> LED -> GND
+  pinMode(9, OUTPUT); // Uno D9 → 저항 → LED → GND
 }
+
 void loop() {
-  // p5 sends two fields: brightness (number), key (string).
-  if (data.readData(2) && data.isNumber(0)) {
-    int brightness = (int)constrain(data.number(0), 0, 255);
-    analogWrite(9, brightness);
-    // data.text(1) is the key string; compare with strcmp, e.g. "a".
-    if (strcmp(data.text(1), "a") == 0) digitalWrite(LED_BUILTIN, HIGH);
-    else digitalWrite(LED_BUILTIN, LOW);
+  if (data.readFields()) {
+    if (data.fieldCount() == 2 && data.isNumber(0) && data.isNumber(1)) {
+      // 400픽셀 캔버스의 두 좌표 중 X값으로 밝기를 조절합니다.
+      long x = constrain(data.number(0), 0, 399);
+      analogWrite(9, map(x, 0, 399, 0, 255));
+    } else if (data.fieldCount() == 1) {
+      digitalWrite(LED_BUILTIN, strcmp(data.text(), "a") == 0 ? HIGH : LOW);
+    }
   }
-  // No readStringUntil(), toInt(), split or read timeout required.
-  if (millis() - lastSent >= 20) {
+  if (millis() - lastSent >= 50) {
     lastSent = millis();
     data.sendData(analogRead(A0), "sensor,A0");
   }
