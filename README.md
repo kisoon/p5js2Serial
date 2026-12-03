@@ -164,7 +164,7 @@ void loop() {
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@main/lib/p5.serial2.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@c85fd337691175ca5fda8ab9515b2c718d2ca44a/lib/p5.serial2.js"></script>
 ```
 
 **방법 B — 파일 다운로드**
@@ -185,7 +185,7 @@ p5js2Serial/
 │  ├─ 04_two_way/            index.html, sketch.js, 04_two_way.ino
 │  ├─ 05_easy_sensor/
 │  └─ 06_easy_two_way/
-├─ arduino/P5Serial2/         ← Arduino 보조 라이브러리 (예제 05, 06)
+├─ arduino/P5Serial2/         ← Arduino 보조 라이브러리 (예제 01~06)
 └─ README.md
 ```
 
@@ -215,31 +215,33 @@ function setup() {
 }
 
 function draw() {
+  serial.readDatas(receiveData);
   background(220);
-
-  let message = serial.lastLine();   // Arduino가 보낸 가장 최근 한 줄 (없으면 null)
-  if (message) {
-    value = int(message);            // "512"(글자) → 512(숫자)
-  }
-
   circle(width / 2, height / 2, map(value, 0, 1023, 10, 380));
 }
 
-function mousePressed() {
-  serial.println(mouseX);         // Arduino로 "123\n" 전송
+function receiveData(sensorText) {
+  value = int(sensorText);
 }
 ```
 
 ### Arduino
 
 ```cpp
+#include <P5Serial2.h>
+P5Serial2 data(Serial);
+
 void setup() { Serial.begin(9600); }
-void loop()  { Serial.println(analogRead(A0)); delay(20); }
+
+void loop() {
+  data.sendData(analogRead(A0));
+  delay(20);
+}
 ```
 
 ### 실행
 
-1. Arduino IDE로 스케치 업로드 → **Arduino IDE의 시리얼 모니터는 닫기** (포트를 하나의 프로그램만 쓸 수 있음)
+1. 위의 **Arduino 보조 라이브러리 설치**를 마친 뒤 Arduino IDE로 스케치 업로드 → **Arduino IDE의 시리얼 모니터는 닫기** (포트를 하나의 프로그램만 쓸 수 있음)
 2. 웹 페이지를 **로컬 서버**로 열기 (아래 중 하나)
    - VS Code **Live Server** 확장 → `Open with Live Server`
    - 터미널: `npx serve .` 또는 `python -m http.server` → `http://localhost:...`
@@ -254,7 +256,7 @@ void loop()  { Serial.println(analogRead(A0)); delay(20); }
 1. `index.html`에서 p5 버전을 2.x로 하고, p5 **다음 줄**에 라이브러리 추가 (CDN 사용 — 파일 업로드 불필요)
    ```html
    <script src="https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js"></script>
-   <script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@main/lib/p5.serial2.js"></script>
+   <script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@c85fd337691175ca5fda8ab9515b2c718d2ca44a/lib/p5.serial2.js"></script>
    ```
    > 오프라인 수업 등 CDN을 쓰기 어려우면: 왼쪽 파일 목록 **`>`** → **`+`** → **Upload file** 로 `p5.serial2.js`를 올리고 `<script src="p5.serial2.js"></script>` 로 추가
 2. `sketch.js` 작성 → ▶ 실행 → 미리보기의 **[아두이노 연결]** 버튼 클릭
@@ -275,7 +277,7 @@ void loop()  { Serial.println(analogRead(A0)); delay(20); }
 | [06_easy_two_way](examples/06_easy_two_way) | 클릭 좌표·키 입력 전송, 센서값 수신 | 양방향 |
 
 **예제 실행 순서**
-1. 예제 폴더의 `.ino` 파일을 Arduino IDE로 열어 업로드 (시리얼 모니터는 닫기)
+1. `arduino/P5Serial2` 폴더를 스케치북의 `libraries`에 복사한 뒤, 예제 폴더의 `.ino` 파일을 Arduino IDE로 열어 업로드 (시리얼 모니터는 닫기)
 2. 저장소 **최상위 폴더**에서 로컬 서버 실행 (예제가 `../../lib/p5.serial2.js`를 불러오기 때문)
    - VS Code: 폴더 열기 → `examples/01_read_sensor/index.html` 우클릭 → **Open with Live Server**
    - 또는 터미널: `npx serve .` → 브라우저에서 `http://localhost:3000/examples/01_read_sensor/`
@@ -372,18 +374,21 @@ serial.off('line', handler);
 ```js
 new p5((p) => {
   let serial;
+  let shade = 0;
   p.setup = async () => {
     p.createCanvas(400, 400);
-    serial = p.createSerial(115200);
+    serial = p.createSerial(9600);
     p.createSerialButton(serial);
     await serial.autoConnect();
   };
   p.draw = () => {
-    let nums = serial.lastNumbers();   // "12,34" → [12, 34], 아직 없으면 []
-    if (nums.length > 0) {
-      p.background(nums[0]);
-    }
+    serial.readDatas(receiveData);
+    p.background(shade);
   };
+
+  function receiveData(sensorText) {
+    shade = p.map(p.int(sensorText), 0, 1023, 0, 255);
+  }
 });
 ```
 
@@ -399,24 +404,14 @@ const serial = new P5Serial2.Serial({ baudRate: 9600 });   // 또는 new p5.Seri
 
 ## 4. Arduino 쪽 작성 팁
 
-**보낼 때**: `Serial.println()`으로 한 줄씩. 여러 값은 쉼표로.
+[예제 02](examples/02_multi_values)에서 `data.sendData(pot1, pot2, button)`으로 보내면 p5의 `receiveData(pot1Text, pot2Text, buttonText)`에 순서대로 들어옵니다. 가변저항 값과 버튼 값은 각각 `int()`로 변환합니다.
+
+[예제 03](examples/03_led_control)에서는 마우스를 움직이거나 드래그할 때 p5에서 `serial.sendData(ledValue)`로 밝기를 보냅니다. Arduino에서는 한 줄이 완성되면 숫자를 읽어 D9에 출력합니다.
 
 ```cpp
-Serial.print(a); Serial.print(','); Serial.println(b);   // "a,b"
-```
-
-**받을 때**: p5에서 `serial.println(값)`으로 보낸 한 줄을 `readStringUntil('\n')`으로 읽고 숫자로 바꿉니다 (`examples/03`, `04` 참고).
-
-```cpp
-void setup() {
-  Serial.begin(9600);
-  Serial.setTimeout(100);   // 기본값 1000ms면 줄바꿈이 안 올 때 1초씩 멈춤
-}
-
 void loop() {
-  if (Serial.available() > 0) {
-    String message = Serial.readStringUntil('\n');   // 한 줄 읽기 → "128"
-    int value = message.toInt();                     // 글자 → 숫자
+  if (data.readDatas() && data.fieldCount() == 1 && data.isNumber()) {
+    int value = constrain(data.number(), 0, 255);
     analogWrite(9, value);
   }
 }

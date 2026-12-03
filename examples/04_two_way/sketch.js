@@ -11,23 +11,20 @@ let button = 0;       // 버튼 (1 / 0)
 let ledOn = false;    // LED가 켜져 있는지 (true / false)
 
 function setup() {
-  createCanvas(400, 400);
+  const canvas = createCanvas(400, 400);
+  canvas.mousePressed(toggleLed);
   serial = createSerial();
   createSerialButton(serial);
 }
 
-function draw() {
-  background(17);
+function receiveData(potText, buttonText = '0') {
+  pot = int(potText);
+  button = int(buttonText);
+}
 
-  // ---------- 받기 ----------
-  let message = serial.lastLine();   // 예) "512,1"
-  if (message) {
-    let parts = splitTokens(message, ',');
-    if (parts.length == 2) {
-      pot = int(parts[0]);
-      button = int(parts[1]);
-    }
-  }
+function draw() {
+  serial.readDatas(receiveData);
+  background(17);
 
   // 가변저항 → 공의 x 위치, 버튼 → 공 색깔
   let x = map(pot, 0, 1023, 30, width - 30);
@@ -53,22 +50,9 @@ function draw() {
 
 // ---------- 보내기 ----------
 // 캔버스를 클릭할 때마다 LED 켜기 ↔ 끄기
-function mousePressed() {
-  // 아직 연결 전이면 아무것도 하지 않음
-  if (serial.isOpen() == false) {
-    return;
-  }
+function toggleLed() {
+  if (!serial.isOpen()) return;
 
-  // 캔버스 밖(아래쪽 연결 버튼 등)을 클릭한 경우도 무시
-  if (mouseY < 0 || mouseY > height) {
-    return;
-  }
-
-  ledOn = !ledOn;   // true ↔ false 뒤집기
-
-  if (ledOn) {
-    serial.println(1);   // "1" 보내기 → 켜기
-  } else {
-    serial.println(0);   // "0" 보내기 → 끄기
-  }
+  ledOn = !ledOn;
+  serial.sendData(Number(ledOn));  // 켜짐은 1, 꺼짐은 0
 }
