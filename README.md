@@ -22,15 +22,15 @@
 
 ### 1. Arduino에서 보내고 p5.js에서 읽기
 
-Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readDatas()`는 한 줄의 값을 **모두 문자열로 담은 배열**을 반환합니다. `values.length`가 이번에 받은 값의 개수입니다. 한 개를 보내도 같은 방법으로 읽습니다.
+예제의 Arduino 함수 `sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readDatas()`는 한 줄의 값을 **모두 문자열로 담은 배열**을 반환합니다. `values.length`가 이번에 받은 값의 개수입니다. 한 개를 보내도 같은 방법으로 읽습니다.
 
 | Arduino 코드 | p5에서 `readDatas()`로 읽은 값 | 개수 |
 |---|---|---|
-| `data.sendData("007");` | `["007"]` | 1 |
-| `data.sendData("007", 'A');` | `["007", "A"]` | 2 |
-| `data.sendData("007", 'A', "조도, 센서");` | `["007", "A", "조도, 센서"]` | 3 |
+| `sendData("007");` | `["007"]` | 1 |
+| `sendData("007", 'A');` | `["007", "A"]` | 2 |
+| `sendData("007", 'A', "조도, 센서");` | `["007", "A", "조도, 센서"]` | 3 |
 
-**센서값 하나만 받을 때** Arduino에서 `data.sendData(analogRead(A0));`로 보냅니다. p5.js에서는 `draw()`에서 `serial.readDatas(receiveData)`를 호출합니다. 읽을 줄이 있어야 라이브러리가 `receiveData`를 실행하므로 스케치에 `if`를 쓸 필요가 없습니다.
+**센서값 하나만 받을 때** Arduino에서 `sendData(analogRead(A0));`로 보냅니다. p5.js에서는 `draw()`에서 `serial.readDatas(receiveData)`를 호출합니다. 읽을 줄이 있어야 라이브러리가 `receiveData`를 실행하므로 스케치에 `if`를 쓸 필요가 없습니다.
 
 ```js
 let serial;
@@ -99,53 +99,35 @@ function keyPressed() {
 }
 ```
 
-Arduino에서는 `data.readDatas()`로 한 줄을 받은 다음 `data.fieldCount()`로 클릭(값 2개)과 키 입력(값 1개)을 구분합니다. 숫자 키 `1`도 키 입력으로 처리합니다. [06 양방향 예제](examples/06_easy_two_way)에는 키를 뗄 때 빈 문자열을 보내 내장 LED를 끄는 코드까지 있습니다.
+### 3. Arduino IDE에서 예제 열기
 
-### 3. Arduino 보조 라이브러리 설치
+**각 예제의 `.ino` 파일 하나만 열어 보드와 포트를 선택하고 업로드하세요.** Arduino IDE에 추가로 설치할 라이브러리는 없습니다. p5.js 쪽은 같은 폴더의 `index.html`과 `sketch.js`를 사용합니다.
 
-저장소를 내려받아 **`arduino/P5Serial2` 폴더 전체**를 Arduino 스케치북의 **`libraries/P5Serial2`**에 복사한 뒤 IDE를 다시 여세요. 스케치북 경로는 Arduino IDE 설정에서 확인합니다. `libraries/P5Serial2/src/P5Serial2.h` 형태가 되어야 합니다.
+| 하고 싶은 일 | Arduino 코드 | 수정할 위치 |
+|---|---|---|
+| 센서값 보내기 | `sendData(analogRead(A0));` | 01의 `loop()` |
+| 값 여러 개 보내기 | `sendData(pot1, pot2, button);` | 02의 `loop()` |
+| p5.js가 보낸 값 받기 | `readDatas();` | 03·04·06의 `loop()` |
+| 받은 값으로 LED 제어 | `receiveData(int count, char* values[])` | 03·04·06의 수신 함수 |
 
-숫자 2개 보내기:
-
-```cpp
-#include <P5Serial2.h>
-P5Serial2 data(Serial);
-void setup() { Serial.begin(9600); }
-void loop() {
-  data.sendData(analogRead(A0), analogRead(A1));
-  // 1개만 보낼 때: data.sendData(analogRead(A0));
-  // 문자열: data.sendData("hello");
-  // 혼합: data.sendData(analogRead(A0), "sensor");
-  delay(20);
-}
-```
-
-마우스와 키 입력 받기 (위 p5 예제와 한 쌍):
+[03 LED 예제 전체](examples/03_led_control/03_led_control.ino)에서 학생이 수정할 부분은 다음과 같습니다. 아래쪽의 **통신 함수**는 같은 파일 안에 있으므로 따로 복사할 필요가 없습니다.
 
 ```cpp
-#include <P5Serial2.h>
-P5Serial2 data(Serial);
-void setup() {
-  Serial.begin(9600);
-  pinMode(LED_BUILTIN, OUTPUT);
-}
 void loop() {
-  if (!data.readDatas()) return;
-  if (data.fieldCount() == 2 && data.isNumber(0) && data.isNumber(1)) {
-    int x = data.number(0);
-    int y = data.number(1);
-    // 클릭한 위치 (x, y)를 작품에 사용하세요.
-  } else if (data.fieldCount() == 1) {
-    digitalWrite(LED_BUILTIN, strcmp(data.text(), "a") == 0 ? HIGH : LOW);
+  readDatas();
+}
+
+void receiveData(int count, char* values[]) {
+  double brightness;
+  if (count == 1 && readNumber(values[0], brightness)) {
+    analogWrite(LED_PIN, (int)constrain(brightness, 0, 255));
   }
 }
 ```
 
-- 값의 개수를 고정하려면 기존 `data.readData(1)`, `data.readData(2)`를 사용합니다.
-- `data.isNumber(i)`로 숫자를 검증하고 `data.number(i)`로 읽습니다. 잘못된 숫자는 `NaN`입니다. boolean은 `data.isBoolean(i)` / `data.boolean(i)`를 사용하세요.
-- `data.readData()`는 줄바꿈을 기다리며 멈추지 않습니다. `loop()`에서 반복 호출하세요. 패킷이 완성되고 개수가 맞을 때만 `true`입니다. `data.error()`는 마지막 호출의 형식/길이 오류를 반환하며, 정상 또는 데이터 대기 중에는 빈 문자열입니다.
-- `data.text()` 포인터는 다음 `readDatas()` 또는 `readData()` 호출 전까지만 유효합니다. 오래 보관하려면 `String(data.text(i))` 등으로 복사하세요.
-- 보조 라이브러리는 **최대 8개 필드, 줄바꿈 제외 160바이트**를 받습니다. UTF-8 한글은 여러 바이트입니다. 초과 패킷은 통째로 버립니다. NUL 문자는 지원하지 않습니다. Arduino의 `sendData()`는 `Stream.print()`를 사용하므로 전송은 동기식이며 소수 정밀도도 Arduino 기본 출력 규칙을 따릅니다.
+`readDatas()`는 한 줄이 완성될 때만 `receiveData()`를 호출합니다. `count`는 받은 값의 개수이고, `values[0]`은 첫 번째 값의 텍스트입니다. 03에서는 숫자 하나가 왔을 때 D9 LED 밝기를 바꿉니다. [06 양방향 예제](examples/06_easy_two_way/06_easy_two_way.ino)에서는 좌표 두 개와 키 한 개를 개수로 구분합니다.
+
+Arduino 수신 함수는 한 줄에 최대 8개 값, 줄 끝을 제외한 160바이트까지 처리합니다. 텍스트 속 쉼표·줄바꿈은 복원하며, 잘못된 이스케이프·NUL·제한을 넘긴 줄은 건너뜁니다. `values`는 수신 함수 안에서 사용하세요. 다음 호출까지 문장을 보관하려면 `String` 변수에 복사합니다.
 
 ### 예제 및 통신 규칙
 
@@ -185,7 +167,7 @@ p5js2Serial/
 │  ├─ 04_two_way/            index.html, sketch.js, 04_two_way.ino
 │  ├─ 05_easy_sensor/
 │  └─ 06_easy_two_way/
-├─ arduino/P5Serial2/         ← Arduino 보조 라이브러리 (예제 01~06)
+├─ arduino/P5Serial2/         ← 선택 사항: 기존 프로젝트용 Arduino 라이브러리
 └─ README.md
 ```
 
@@ -227,21 +209,11 @@ function receiveData(sensorText) {
 
 ### Arduino
 
-```cpp
-#include <P5Serial2.h>
-P5Serial2 data(Serial);
-
-void setup() { Serial.begin(9600); }
-
-void loop() {
-  data.sendData(analogRead(A0));
-  delay(20);
-}
-```
+[01_read_sensor.ino](examples/01_read_sensor/01_read_sensor.ino)를 Arduino IDE에서 열어 업로드하세요. 가변저항 가운데 단자를 A0에 연결하면 `sendData(analogRead(A0))`가 보내는 값으로 원 크기가 바뀝니다.
 
 ### 실행
 
-1. 위의 **Arduino 보조 라이브러리 설치**를 마친 뒤 Arduino IDE로 스케치 업로드 → **Arduino IDE의 시리얼 모니터는 닫기** (포트를 하나의 프로그램만 쓸 수 있음)
+1. Arduino IDE에서 예제의 `.ino`를 열어 업로드 → **Arduino IDE의 시리얼 모니터는 닫기** (포트를 하나의 프로그램만 쓸 수 있음)
 2. 웹 페이지를 **로컬 서버**로 열기 (아래 중 하나)
    - VS Code **Live Server** 확장 → `Open with Live Server`
    - 터미널: `npx serve .` 또는 `python -m http.server` → `http://localhost:...`
@@ -277,7 +249,7 @@ void loop() {
 | [06_easy_two_way](examples/06_easy_two_way) | 클릭 좌표·키 입력 전송, 센서값 수신 | 양방향 |
 
 **예제 실행 순서**
-1. `arduino/P5Serial2` 폴더를 스케치북의 `libraries`에 복사한 뒤, 예제 폴더의 `.ino` 파일을 Arduino IDE로 열어 업로드 (시리얼 모니터는 닫기)
+1. 예제 폴더와 같은 이름의 `.ino` 파일을 Arduino IDE로 열어 업로드 (시리얼 모니터는 닫기)
 2. 저장소 **최상위 폴더**에서 로컬 서버 실행 (예제가 `../../lib/p5.serial2.js`를 불러오기 때문)
    - VS Code: 폴더 열기 → `examples/01_read_sensor/index.html` 우클릭 → **Open with Live Server**
    - 또는 터미널: `npx serve .` → 브라우저에서 `http://localhost:3000/examples/01_read_sensor/`
@@ -404,18 +376,9 @@ const serial = new P5Serial2.Serial({ baudRate: 9600 });   // 또는 new p5.Seri
 
 ## 4. Arduino 쪽 작성 팁
 
-[예제 02](examples/02_multi_values)에서 `data.sendData(pot1, pot2, button)`으로 보내면 p5의 `receiveData(pot1Text, pot2Text, buttonText)`에 순서대로 들어옵니다. 가변저항 값과 버튼 값은 각각 `int()`로 변환합니다.
+[예제 02](examples/02_multi_values)에서 `sendData(pot1, pot2, button)`으로 보내면 p5의 `receiveData(pot1Text, pot2Text, buttonText)`에 순서대로 들어옵니다. 가변저항 값과 버튼 값은 각각 `int()`로 변환합니다.
 
 [예제 03](examples/03_led_control)에서는 마우스를 움직이거나 드래그할 때 p5에서 `serial.sendData(ledValue)`로 밝기를 보냅니다. Arduino에서는 한 줄이 완성되면 숫자를 읽어 D9에 출력합니다.
-
-```cpp
-void loop() {
-  if (data.readDatas() && data.fieldCount() == 1 && data.isNumber()) {
-    int value = constrain(data.number(), 0, 255);
-    analogWrite(9, value);
-  }
-}
-```
 
 **속도**: `delay(10~20)` 정도면 충분합니다. `delay` 없이 계속 보내면 브라우저 화면이 데이터를 따라가지 못해 늦게 반응할 수 있습니다. 예제는 모두 `9600`을 씁니다. 많이 보내야 하면 양쪽 모두 `115200`으로 바꾸세요 (`createSerial(115200)`).
 
@@ -464,5 +427,6 @@ void loop() {
 ## 개발 검증
 
 - JavaScript: `node --test tests/*.test.cjs` (Node.js 18 이상).
-- Arduino 보조 코드 호스트 검사: `g++ -std=c++11 -Wall -Wextra -Werror -Itests/arduino-mock -Iarduino/P5Serial2/src tests/arduino-data.cpp -o /tmp/p5serial2-test && /tmp/p5serial2-test`.
+- 단일 파일 예제 6종 검사: `g++ -std=c++11 -Wall -Wextra -Werror tests/standalone-examples.cpp -o /tmp/p5-examples && /tmp/p5-examples`.
+- 기존 Arduino 보조 라이브러리 호스트 검사: `g++ -std=c++11 -Wall -Wextra -Werror -Itests/arduino-mock -Iarduino/P5Serial2/src tests/arduino-data.cpp -o /tmp/p5serial2-test && /tmp/p5serial2-test`.
 - C++ 검사는 모의 Arduino Stream을 사용합니다. AVR/보드별 Arduino 컴파일이나 실제 USB 통신 시험을 대신하지 않습니다.
