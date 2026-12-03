@@ -9,13 +9,13 @@ function setup() {
   createCanvas(400, 400);
   serial = createSerial();      // 시리얼 만들기 (기본 속도 9600)
   createSerialButton(serial);   // [아두이노 연결] 버튼 만들기
+  serial.on('line', () => serial.updateDatas());
 
   // 아래 줄의 // 를 지우면, 전에 연결했던 아두이노에 버튼 없이 자동 연결됩니다.
   // serial.autoConnect();
 }
 
 function draw() {
-  serial.updateDatas();
   value = Number(serial.readDatas(1));
   background(17);
 

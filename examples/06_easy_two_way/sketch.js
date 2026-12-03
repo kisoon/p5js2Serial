@@ -9,11 +9,12 @@ function setup() {
   const canvas = createCanvas(400, 300);
   serial = createSerial();
   createSerialButton(serial);
+  serial.on('line', () => serial.updateDatas());
+  serial.on('connect', sendControls);
   canvas.mousePressed(sendMouse);
 }
 
 function draw() {
-  serial.updateDatas();
   sensor = Number(serial.readDatas(1));
   label = serial.readDatas(2);
   background(30);
