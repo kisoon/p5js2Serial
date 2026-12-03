@@ -30,17 +30,40 @@ Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readF
 | `data.sendData("007", 'A');` | `["007", "A"]` | 2 |
 | `data.sendData("007", 'A', "조도, 센서");` | `["007", "A", "조도, 센서"]` | 3 |
 
-첫 값을 계산에 쓰고 싶다면 읽을 때 자료형을 적으세요. 아래 코드는 위 세 줄 중 어느 줄을 보내도 동작합니다.
+**센서값 하나만 받을 때** Arduino에서 `data.sendData(analogRead(A0));`로 보내면 먼저 `"512"` 같은 문자열이 도착합니다. p5.js에서는 숫자가 필요한 줄에서 `int()`로 변환합니다.
 
 ```js
+let num = 0;
+
 function draw() {
-  const values = serial.readFields('int', 'char', 'string');
-  if (values === null) return;
-  // 세 값을 보냈다면 [7, 'A', '조도, 센서']
-  text(values.length + '개 수신', 20, 30);
-  circle(100, 100, values[0]);
+  const values = serial.readFields();
+  if (values !== null) {
+    num = int(values[0]);
+  }
+
+  background(240);
+  circle(100, 100, map(num, 0, 1023, 10, 180));
 }
 ```
+
+`num`을 `draw()` 밖에서 선언하면 새 줄이 도착할 때만 값을 갱신하고, 나머지 프레임에도 마지막 센서값으로 그릴 수 있습니다.
+
+**숫자·한 글자·문장을 함께 받을 때**도 같은 방식으로 한 번 읽고 각 값을 이름 붙인 변수에 담습니다. p5.js에서 한 글자와 문장은 모두 문자열이므로 그대로 사용하세요.
+
+```js
+const values = serial.readFields();  // draw() 안에서 호출
+if (values !== null) {
+  let num = int(values[0]);      // "007" → 7
+  let letter = values[1] ?? '';  // "A"
+  let message = values[2] ?? ''; // "조도, 센서"
+  text(letter + ' ' + message, 20, 30);
+  circle(100, 100, num);
+}
+```
+
+`?? ''`는 그 위치의 값이 오지 않았을 때 빈 문자열을 사용한다는 뜻입니다. [05 센서 예제](examples/05_easy_sensor)에서는 세 변수를 `draw()` 밖에 두고 이번에 받은 값의 개수도 화면에 표시합니다.
+
+#### 수신 시 자료형을 검사하는 옵션
 
 - 자료형은 왼쪽부터 순서대로 적용합니다. `readFields('int')`는 첫 값만 정수로 바꾸고 나머지 값은 문자열로 돌려줍니다. 지정한 위치까지 값이 오지 않으면 받은 값까지만 반환합니다.
 - `int`는 부호를 포함할 수 있는 십진 정수이며 JavaScript의 안전한 정수 범위를 사용합니다. 소수는 `number`를 사용하세요. `char`는 유니코드 코드 포인트 한 개로 이루어진 문자열입니다. `string`은 빈 문자열·앞자리 0·공백도 보존합니다. `boolean`은 `true/false` 또는 `1/0`을 받습니다.

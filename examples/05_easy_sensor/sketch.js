@@ -1,5 +1,8 @@
 let serial;
-let values = [];
+let num = 0;
+let letter = '';
+let message = '';
+let count = 0;
 
 function setup() {
   createCanvas(400, 300);
@@ -8,15 +11,21 @@ function setup() {
 }
 
 function draw() {
-  const received = serial.readFields('int', 'char', 'string');
-  if (received !== null) values = received;
+  const values = serial.readFields();
+  if (values !== null) {
+    num = int(values[0]);       // "512" → 512
+    letter = values[1] ?? '';   // 한 글자 (두 번째 값이 없으면 빈 문자열)
+    message = values[2] ?? '';  // 문장
+    count = values.length;
+  }
 
   background(30);
   fill(255);
   textSize(18);
-  text(values.length + '개 수신  ' + values.join(' / '), 20, 40);
-  if (values.length > 0) {
+  text(count + '개 수신', 20, 35);
+  if (count > 0) {
+    text(num + ' ' + letter + ' ' + message, 20, 65);
     fill(0, 200, 255);
-    circle(width / 2, height / 2, map(values[0], 0, 1023, 10, 180));
+    circle(width / 2, height / 2, map(num, 0, 1023, 10, 180));
   }
 }

@@ -22,8 +22,11 @@ function keyReleased() {
 }
 
 function draw() {
-  const received = serial.readFields('int', 'string');
-  if (received !== null) [sensor, label] = received;
+  const values = serial.readFields();
+  if (values !== null) {
+    sensor = int(values[0]);
+    label = values[1] ?? '';
+  }
   background(30);
   fill(255);
   textSize(17);
