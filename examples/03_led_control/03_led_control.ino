@@ -3,6 +3,8 @@
 
 const int LED_PIN = 9;   // ~ 표시가 있는 PWM 핀
 
+int brightness = 0;      // p5.js에서 마지막으로 받은 밝기 (0~255)
+
 void readDatas();
 void receiveData(int count, char* values[]);
 bool readNumber(const char* text, double& value);
@@ -14,12 +16,13 @@ void setup() {
 
 void loop() {
   readDatas();
+  analogWrite(LED_PIN, brightness);
 }
 
 void receiveData(int count, char* values[]) {
-  double brightness;
-  if (count == 1 && readNumber(values[0], brightness)) {
-    analogWrite(LED_PIN, (int)constrain(brightness, 0, 255));
+  double value;
+  if (count == 1 && readNumber(values[0], value)) {
+    brightness = (int)constrain(value, 0, 255);
   }
 }
 

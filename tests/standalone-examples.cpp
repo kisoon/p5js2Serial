@@ -47,8 +47,10 @@ int main() {
   pwm = -1;
   Serial.input = "12";
   brightness::loop();
-  assert(pwm == -1);
+  assert(pwm == 0);  // Initial brightness until a line is complete.
   Serial.input = "8\r\n";
+  brightness::readDatas();
+  assert(brightness::brightness == 128 && pwm == 0);
   brightness::loop();
   assert(pwm == 128);
   Serial.input = "bad\\q\n12x\n2,4\n" + std::string(161, '9') + "\n255\n";
@@ -59,17 +61,34 @@ int main() {
   brightness::loop();
   assert(pwm == 255);
 
-  Serial.input = "1\n0\n";
+  Serial.input = "0\n";
+  brightness::loop();
+  assert(pwm == 0);
+
+  led = LOW;
+  Serial.input = "1\n";
+  toggle::readDatas();
+  assert(toggle::ledState == HIGH && led == LOW);
   toggle::loop();
   assert(led == HIGH);
+  Serial.input = "0\n";
   toggle::loop();
   assert(led == LOW);
-  Serial.input = "399,20\na\n\n";
+  Serial.input = "399,20\n";
   Serial.output.clear();
+  mouseKey::readDatas();
+  assert(mouseKey::mouseX == 399 && mouseKey::mouseY == 20 && pwm == 0);
   mouseKey::loop();
   assert(pwm == 255 && Serial.output == "512,sensor\\,A0\n");
+  Serial.input = "a\n";
+  mouseKey::readDatas();
+  assert(mouseKey::pressedKey == "a" && led == LOW);
   mouseKey::loop();
   assert(led == HIGH);
+  Serial.input = "0,30\n";
   mouseKey::loop();
-  assert(led == LOW);
+  assert(pwm == 0 && led == HIGH && mouseKey::mouseY == 30);
+  Serial.input = "\n";
+  mouseKey::loop();
+  assert(led == LOW && mouseKey::pressedKey == "");
 }

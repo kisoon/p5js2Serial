@@ -5,6 +5,7 @@
 class String {
  std::string value;
  public: String(const char* text):value(text){} const char* c_str() const { return value.c_str(); }
+ bool operator==(const char* text) const { return value == text; }
 };
 class Stream {
  public:

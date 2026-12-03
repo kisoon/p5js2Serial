@@ -1,5 +1,8 @@
 // 06. p5.js의 클릭·키 입력으로 LED를 제어하고 A0 값을 보내기
 unsigned long lastSent = 0;
+double mouseX = 0;
+double mouseY = 0;
+String pressedKey = "";
 
 void readDatas();
 void receiveData(int count, char* values[]);
@@ -18,6 +21,15 @@ void setup() {
 void loop() {
   readDatas();
 
+  // 클릭 위치와 키 이름을 작품에 적용합니다.
+  long pixel = constrain(mouseX, 0, 399);
+  analogWrite(9, map(pixel, 0, 399, 0, 255));
+  if (pressedKey == "a") {
+    digitalWrite(LED_BUILTIN, HIGH);
+  } else {
+    digitalWrite(LED_BUILTIN, LOW);
+  }
+
   if (millis() - lastSent >= 50) {
     lastSent = millis();
     sendData(analogRead(A0), "sensor,A0");
@@ -27,12 +39,12 @@ void loop() {
 void receiveData(int count, char* values[]) {
   if (count == 1) {
     // 키를 누르면 키 이름, 떼면 빈 문자열을 받습니다.
-    digitalWrite(LED_BUILTIN, strcmp(values[0], "a") == 0 ? HIGH : LOW);
+    pressedKey = values[0];
   } else if (count == 2) {
     double x, y;
     if (readNumber(values[0], x) && readNumber(values[1], y)) {
-      long pixel = constrain(x, 0, 399);
-      analogWrite(9, map(pixel, 0, 399, 0, 255));
+      mouseX = x;
+      mouseY = y;
     }
   }
 }

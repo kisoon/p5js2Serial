@@ -4,6 +4,7 @@
 // 배선: 가변저항 → A0 / 버튼 → D2와 GND / LED는 보드에 있는 13번(L) 사용
 
 const int BUTTON_PIN = 2;
+int ledState = LOW;  // p5.js에서 받은 켜기·끄기 상태
 
 void readDatas();
 void receiveData(int count, char* values[]);
@@ -21,6 +22,7 @@ void setup() {
 void loop() {
   // ---------- 받기 ----------
   readDatas();
+  digitalWrite(LED_BUILTIN, ledState);
 
   // ---------- 보내기 ----------
   int pot = analogRead(A0);
@@ -38,9 +40,9 @@ void receiveData(int count, char* values[]) {
   if (count != 1) return;
   const char* command = values[0];
   if (strcmp(command, "1") == 0 || strcmp(command, "true") == 0) {
-    digitalWrite(LED_BUILTIN, HIGH);
+    ledState = HIGH;
   } else if (strcmp(command, "0") == 0 || strcmp(command, "false") == 0) {
-    digitalWrite(LED_BUILTIN, LOW);
+    ledState = LOW;
   }
 }
 
