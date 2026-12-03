@@ -11,12 +11,18 @@ function setup() {
 }
 
 function draw() {
-  const values = serial.readFields();
+  const values = serial.readDatas();
   if (values !== null) {
-    num = int(values[0]);       // "512" → 512
-    letter = values[1] ?? '';   // 한 글자 (두 번째 값이 없으면 빈 문자열)
-    message = values[2] ?? '';  // 문장
     count = values.length;
+    num = int(values[0]);  // "512" → 512
+    letter = '';
+    message = '';
+    if (count >= 2) {
+      letter = values[1];
+    }
+    if (count >= 3) {
+      message = values[2];
+    }
   }
 
   background(30);

@@ -22,10 +22,13 @@ function keyReleased() {
 }
 
 function draw() {
-  const values = serial.readFields();
+  const values = serial.readDatas();
   if (values !== null) {
     sensor = int(values[0]);
-    label = values[1] ?? '';
+    label = '';
+    if (values.length >= 2) {
+      label = values[1];
+    }
   }
   background(30);
   fill(255);

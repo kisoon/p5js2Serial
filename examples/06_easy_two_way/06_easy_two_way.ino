@@ -9,7 +9,7 @@ void setup() {
 }
 
 void loop() {
-  if (data.readFields()) {
+  if (data.readDatas()) {
     if (data.fieldCount() == 2 && data.isNumber(0) && data.isNumber(1)) {
       // 400픽셀 캔버스의 두 좌표 중 X값으로 밝기를 조절합니다.
       long x = constrain(data.number(0), 0, 399);

@@ -13,21 +13,23 @@ class P5Serial2 {
   explicit P5Serial2(Stream& stream) : io(stream) { reset(); }
 
   // Call repeatedly in loop(). Returns true only for a complete, valid packet.
-  // Accessors remain valid until the next readFields() or readData() call.
+  // Accessors remain valid until the next readDatas() or readData() call.
   bool readData(size_t expected = 1) {
     errorMessage = "";
     if (expected < 1 || expected > MAX_FIELDS) { errorMessage = "invalid count"; return false; }
-    if (!readFields()) return false;
+    if (!readDatas()) return false;
     if (count == expected) return true;
     count = 0;
     errorMessage = "invalid packet or field count";
     return false;
   }
 
+  bool readFields() { return readDatas(); } // Earlier method name
+
   size_t fieldCount() const { return count; }
 
   // Accept any field count up to MAX_FIELDS. Parsing is shared with readData().
-  bool readFields() {
+  bool readDatas() {
     errorMessage = "";
     if (ready) { used = 0; ready = false; count = 0; }
     while (io.available() > 0) {

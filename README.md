@@ -22,9 +22,9 @@
 
 ### 1. Arduino에서 보내고 p5.js에서 읽기
 
-Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readFields()`는 한 줄의 값을 **모두 문자열로 담은 배열**을 반환합니다. `values.length`가 이번에 받은 값의 개수입니다. 한 개를 보내도 같은 방법으로 읽습니다.
+Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readDatas()`는 한 줄의 값을 **모두 문자열로 담은 배열**을 반환합니다. `values.length`가 이번에 받은 값의 개수입니다. 한 개를 보내도 같은 방법으로 읽습니다.
 
-| Arduino 코드 | p5에서 `readFields()`로 읽은 값 | 개수 |
+| Arduino 코드 | p5에서 `readDatas()`로 읽은 값 | 개수 |
 |---|---|---|
 | `data.sendData("007");` | `["007"]` | 1 |
 | `data.sendData("007", 'A');` | `["007", "A"]` | 2 |
@@ -36,7 +36,7 @@ Arduino의 `data.sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readF
 let num = 0;
 
 function draw() {
-  const values = serial.readFields();
+  const values = serial.readDatas();
   if (values !== null) {
     num = int(values[0]);
   }
@@ -51,24 +51,31 @@ function draw() {
 **숫자·한 글자·문장을 함께 받을 때**도 같은 방식으로 한 번 읽고 각 값을 이름 붙인 변수에 담습니다. p5.js에서 한 글자와 문장은 모두 문자열이므로 그대로 사용하세요.
 
 ```js
-const values = serial.readFields();  // draw() 안에서 호출
+const values = serial.readDatas();  // draw() 안에서 호출
 if (values !== null) {
-  let num = int(values[0]);      // "007" → 7
-  let letter = values[1] ?? '';  // "A"
-  let message = values[2] ?? ''; // "조도, 센서"
+  let num = int(values[0]);  // "007" → 7
+  let letter = '';
+  let message = '';
+
+  if (values.length >= 2) {
+    letter = values[1];      // 두 번째 값 "A"
+  }
+  if (values.length >= 3) {
+    message = values[2];     // 세 번째 값 "조도, 센서"
+  }
   text(letter + ' ' + message, 20, 30);
   circle(100, 100, num);
 }
 ```
 
-`?? ''`는 그 위치의 값이 오지 않았을 때 빈 문자열을 사용한다는 뜻입니다. [05 센서 예제](examples/05_easy_sensor)에서는 세 변수를 `draw()` 밖에 두고 이번에 받은 값의 개수도 화면에 표시합니다.
+`''`는 글자가 하나도 없는 문자열입니다. 두 번째 값이 오면 `letter`에, 세 번째 값까지 오면 `message`에 저장합니다. [05 센서 예제](examples/05_easy_sensor)에서는 세 변수를 `draw()` 밖에 두고 이번에 받은 값의 개수도 화면에 표시합니다.
 
 #### 수신 시 자료형을 검사하는 옵션
 
-- 자료형은 왼쪽부터 순서대로 적용합니다. `readFields('int')`는 첫 값만 정수로 바꾸고 나머지 값은 문자열로 돌려줍니다. 지정한 위치까지 값이 오지 않으면 받은 값까지만 반환합니다.
+- 자료형은 왼쪽부터 순서대로 적용합니다. `readDatas('int')`는 첫 값만 정수로 바꾸고 나머지 값은 문자열로 돌려줍니다. 지정한 위치까지 값이 오지 않으면 받은 값까지만 반환합니다.
 - `int`는 부호를 포함할 수 있는 십진 정수이며 JavaScript의 안전한 정수 범위를 사용합니다. 소수는 `number`를 사용하세요. `char`는 유니코드 코드 포인트 한 개로 이루어진 문자열입니다. `string`은 빈 문자열·앞자리 0·공백도 보존합니다. `boolean`은 `true/false` 또는 `1/0`을 받습니다.
 - 완성된 줄이 없으면 `null`입니다. 지정한 형식과 다른 줄도 `null`을 반환하고 `error` 이벤트를 발생시킵니다. 예를 들어 `int` 자리에 `12abc`가 오면 그 줄을 건너뜁니다.
-- 기존 스케치의 `readData()`는 숫자 한 개를, `readData(2, 'number')`는 정확히 두 숫자를 읽습니다. `readFields()`, `readData()`, `readLine()`은 같은 수신 버퍼에서 각각 다음 줄을 꺼냅니다. 한 줄은 한 번 읽고 변수에 담아 사용하세요.
+- 기존 스케치의 `readData()`는 숫자 한 개를, `readData(2, 'number')`는 정확히 두 숫자를 읽습니다. `readDatas()`, `readData()`, `readLine()`은 같은 수신 버퍼에서 각각 다음 줄을 꺼냅니다. 한 줄은 한 번 읽고 변수에 담아 사용하세요.
 
 ### 2. p5.js에서 마우스와 키보드 보내기
 
@@ -88,7 +95,7 @@ function keyPressed() {
 }
 ```
 
-Arduino에서는 `data.readFields()`로 한 줄을 받은 다음 `data.fieldCount()`로 클릭(값 2개)과 키 입력(값 1개)을 구분합니다. 숫자 키 `1`도 키 입력으로 처리합니다. [06 양방향 예제](examples/06_easy_two_way)에는 키를 뗄 때 빈 문자열을 보내 내장 LED를 끄는 코드까지 있습니다.
+Arduino에서는 `data.readDatas()`로 한 줄을 받은 다음 `data.fieldCount()`로 클릭(값 2개)과 키 입력(값 1개)을 구분합니다. 숫자 키 `1`도 키 입력으로 처리합니다. [06 양방향 예제](examples/06_easy_two_way)에는 키를 뗄 때 빈 문자열을 보내 내장 LED를 끄는 코드까지 있습니다.
 
 ### 3. Arduino 보조 라이브러리 설치
 
@@ -119,7 +126,7 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
 }
 void loop() {
-  if (!data.readFields()) return;
+  if (!data.readDatas()) return;
   if (data.fieldCount() == 2 && data.isNumber(0) && data.isNumber(1)) {
     int x = data.number(0);
     int y = data.number(1);
@@ -133,7 +140,7 @@ void loop() {
 - 값의 개수를 고정하려면 기존 `data.readData(1)`, `data.readData(2)`를 사용합니다.
 - `data.isNumber(i)`로 숫자를 검증하고 `data.number(i)`로 읽습니다. 잘못된 숫자는 `NaN`입니다. boolean은 `data.isBoolean(i)` / `data.boolean(i)`를 사용하세요.
 - `data.readData()`는 줄바꿈을 기다리며 멈추지 않습니다. `loop()`에서 반복 호출하세요. 패킷이 완성되고 개수가 맞을 때만 `true`입니다. `data.error()`는 마지막 호출의 형식/길이 오류를 반환하며, 정상 또는 데이터 대기 중에는 빈 문자열입니다.
-- `data.text()` 포인터는 다음 `readFields()` 또는 `readData()` 호출 전까지만 유효합니다. 오래 보관하려면 `String(data.text(i))` 등으로 복사하세요.
+- `data.text()` 포인터는 다음 `readDatas()` 또는 `readData()` 호출 전까지만 유효합니다. 오래 보관하려면 `String(data.text(i))` 등으로 복사하세요.
 - 보조 라이브러리는 **최대 8개 필드, 줄바꿈 제외 160바이트**를 받습니다. UTF-8 한글은 여러 바이트입니다. 초과 패킷은 통째로 버립니다. NUL 문자는 지원하지 않습니다. Arduino의 `sendData()`는 `Stream.print()`를 사용하므로 전송은 동기식이며 소수 정밀도도 Arduino 기본 출력 규칙을 따릅니다.
 
 ### 예제 및 통신 규칙
@@ -302,7 +309,7 @@ serial = createSerial({ baudRate: 115200, filters: 'arduino' });
 |---|---|---|
 | `lastLine()` | `string \| null` | **가장 최근에 받은 한 줄**. 버퍼를 소모하지 않음 → `draw()`에서 센서값 표시에 가장 편함 |
 | `lastNumbers(sep?)` | `number[]` | `lastLine()`을 숫자 배열로. `"12,34,56"` → `[12, 34, 56]` |
-| `readFields(...types)` | 배열 또는 `null` | 다음 한 줄의 개수 자동 인식, 지정하지 않은 위치는 문자열 |
+| `readDatas(...types)` | 배열 또는 `null` | 다음 한 줄의 개수 자동 인식, 지정하지 않은 위치는 문자열 |
 | `readLine()` | `string \| null` | 다음 한 줄 꺼내기 (없으면 `null`). `\r\n` 자동 제거 |
 | `readLines()` | `string[]` | 쌓인 줄 모두 꺼내기 |
 | `readNumbers(sep?)` | `number[] \| null` | 다음 한 줄을 숫자 배열로 |

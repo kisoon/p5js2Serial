@@ -45,19 +45,19 @@ test('validates configuration before consuming a packet and validates writes', (
   assert.throws(() => s.sendData(), TypeError);
 });
 
-test('readFields detects each packet size and preserves untyped text', () => {
+test('readDatas detects each packet size and preserves untyped text', () => {
   const s = new Serial();
   feed(s, '007\n 1 ,\n0,A,한글\\, 이름\r\n\n');
-  assert.deepEqual(s.readFields(), ['007']);
-  assert.deepEqual(s.readFields(), [' 1 ', '']);
-  assert.deepEqual(s.readFields('int', 'char'), [0, 'A', '한글, 이름']);
-  assert.deepEqual(s.readFields(), ['']);
-  assert.equal(s.readFields(), null);
+  assert.deepEqual(s.readDatas(), ['007']);
+  assert.deepEqual(s.readDatas(), [' 1 ', '']);
+  assert.deepEqual(s.readDatas('int', 'char'), [0, 'A', '한글, 이름']);
+  assert.deepEqual(s.readDatas(), ['']);
+  assert.equal(s.readDatas(), null);
 });
 
 test('same positional types accept one, two or three fields across byte chunks', () => {
   const s = new Serial();
-  const read = () => s.readFields('int', 'char', 'string');
+  const read = () => s.readDatas('int', 'char', 'string');
   const bytes = new TextEncoder().encode('007\n-2,😀\n+3,가, end \r\n');
   s._onBytes(bytes.slice(0, 1));
   assert.equal(read(), null);
@@ -67,13 +67,13 @@ test('same positional types accept one, two or three fields across byte chunks',
   assert.deepEqual(read(), [3, '가', ' end ']);
 });
 
-test('readFields rejects invalid fields and resumes at the next packet', () => {
+test('readDatas rejects invalid fields and resumes at the next packet', () => {
   const s = new Serial();
   const errors = [];
   s.on('error', e => errors.push(e));
   feed(s, '12abc\n1.5\n9007199254740992\n4,\n5,ab\n6,\\q\n0,한\n');
-  assert.throws(() => s.readFields('integer'), TypeError);
-  for (let i = 0; i < 6; i++) assert.equal(s.readFields('int', 'char'), null);
+  assert.throws(() => s.readDatas('integer'), TypeError);
+  for (let i = 0; i < 6; i++) assert.equal(s.readDatas('int', 'char'), null);
   assert.equal(errors.length, 6);
-  assert.deepEqual(s.readFields('int', 'char'), [0, '한']);
+  assert.deepEqual(s.readDatas('int', 'char'), [0, '한']);
 });
