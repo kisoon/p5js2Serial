@@ -107,24 +107,22 @@ function keyPressed() {
 |---|---|---|
 | 센서값 보내기 | `sendData(analogRead(A0));` | 01의 `loop()` |
 | 값 여러 개 보내기 | `sendData(pot1, pot2, button);` | 02의 `loop()` |
-| p5.js가 보낸 값 받기 | `readDatas();` | 03·04·06의 `loop()` |
-| 받은 값을 변수에 저장 | `receiveData(int count, char* values[])` | 03·04·06의 수신 함수 |
-| 변수로 LED 제어 | `analogWrite(LED_PIN, brightness);` | 03의 `loop()` |
+| LED 밝기 받기 | `int brightness = readDatas();` | 03의 `loop()` |
+| 켜기·끄기 값 받기 | `int ledState = readDatas();` | 04의 `loop()` |
+| 좌표와 키를 함께 받기 | `readDatas();` | 06의 `loop()` |
 
-[03 LED 예제 전체](examples/03_led_control/03_led_control.ino)에서 학생이 수정할 부분은 다음과 같습니다. 아래쪽의 **통신 함수**는 같은 파일 안에 있으므로 따로 복사할 필요가 없습니다.
+[03 LED 예제](examples/03_led_control/03_led_control.ino)에서는 값을 받아 변수에 담는 줄과 LED에 적용하는 줄을 나란히 볼 수 있습니다.
 
 ```cpp
-int brightness = 0;  // 마지막으로 받은 밝기
-
 void loop() {
-  readDatas();                       // 새 값이 도착하면 brightness가 갱신됩니다.
-  analogWrite(LED_PIN, brightness);  // 이 값을 작품에 적용합니다.
+  int brightness = readDatas();
+  analogWrite(LED_PIN, brightness);
 }
 ```
 
-`readDatas()`는 한 줄이 완성될 때만 `receiveData()`를 호출합니다. `count`는 받은 값의 개수이고, `values[0]`은 첫 번째 값의 텍스트입니다. 03의 수신 함수는 숫자 하나를 받으면 `brightness`에 0~255로 저장합니다. 새 값이 없는 동안에도 `loop()`에서는 마지막 밝기를 사용할 수 있습니다. [06 양방향 예제](examples/06_easy_two_way/06_easy_two_way.ino)에서는 클릭 좌표는 `mouseX`, `mouseY`에, 키 이름은 `pressedKey`에 저장합니다. `loop()`에서 이 변수들로 두 LED를 제어합니다.
+p5.js가 `serial.sendData(128)`을 보내면 `readDatas()`가 정수 `128`을 돌려줍니다. 새 줄이 오기 전에는 마지막 밝기를 계속 돌려줍니다. 처음에는 0이고, 유효한 숫자는 0~255 범위로 제한합니다. [04 예제](examples/04_two_way/04_two_way.ino)도 같은 방식으로 LED 상태를 읽습니다.
 
-Arduino 수신 함수는 한 줄에 최대 8개 값, 줄 끝을 제외한 160바이트까지 처리합니다. 텍스트 속 쉼표·줄바꿈은 복원하며, 잘못된 이스케이프·NUL·제한을 넘긴 줄은 건너뜁니다. `values`는 수신 함수 안에서 사용하세요. 다음 호출까지 문장을 보관하려면 `String` 변수에 복사합니다.
+[06 양방향 예제](examples/06_easy_two_way/06_easy_two_way.ino)는 클릭 좌표 두 개와 키 이름 한 개를 구별합니다. 이 예제의 `readDatas()`는 수신 함수 `receiveData(int count, char* values[])`를 호출하고, `loop()`에서는 `mouseX`, `mouseY`, `pressedKey`를 사용합니다. 수신 함수는 한 줄에 최대 8개 값, 줄 끝을 제외한 160바이트까지 처리합니다. `values` 안의 텍스트를 다음 호출까지 보관하려면 `String` 변수에 복사하세요.
 
 ### 예제 및 통신 규칙
 

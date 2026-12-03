@@ -49,8 +49,7 @@ int main() {
   brightness::loop();
   assert(pwm == 0);  // Initial brightness until a line is complete.
   Serial.input = "8\r\n";
-  brightness::readDatas();
-  assert(brightness::brightness == 128 && pwm == 0);
+  assert(brightness::readDatas() == 128 && pwm == 0);
   brightness::loop();
   assert(pwm == 128);
   Serial.input = "bad\\q\n12x\n2,4\n" + std::string(161, '9') + "\n255\n";
@@ -65,10 +64,14 @@ int main() {
   brightness::loop();
   assert(pwm == 0);
 
+  Serial.input = "-2\n300\n";
+  assert(brightness::readDatas() == 0);
+  assert(brightness::readDatas() == 255);
+  assert(brightness::readDatas() == 255);
+
   led = LOW;
   Serial.input = "1\n";
-  toggle::readDatas();
-  assert(toggle::ledState == HIGH && led == LOW);
+  assert(toggle::readDatas() == HIGH && led == LOW);
   toggle::loop();
   assert(led == HIGH);
   Serial.input = "0\n";
