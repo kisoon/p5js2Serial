@@ -10,24 +10,16 @@ function setup() {
   createCanvas(400, 400);
   serial = createSerial();
   createSerialButton(serial);
+  serial.on('connect', () => {
+    lastSent = -1;
+    sendBrightness();
+  });
 }
 
 function draw() {
-  // 1. 마우스 X 위치(0 ~ 400)를 밝기(0 ~ 255)로 바꾸기
-  ledValue = int(map(mouseX, 0, width, 0, 255));
-  ledValue = constrain(ledValue, 0, 255);   // 화면 밖으로 나가도 0 ~ 255 유지
-
-  // 2. 연결되어 있고, 밝기가 바뀌었을 때만 보내기
-  //    불필요한 전송을 줄임. 처리 가능한 빈도는 메시지 길이와 수신 코드에 따라 다름
-  if (serial.isOpen() && ledValue != lastSent) {
-    serial.println(ledValue);   // "128" + 줄바꿈 전송
-    lastSent = ledValue;
-  }
-
-  // 3. 화면도 같은 밝기로 칠하기
   background(ledValue, ledValue * 0.8, 0);
 
-  // 4. 글자 표시 (배경이 밝으면 검은 글자, 어두우면 흰 글자)
+  // 글자 표시 (배경이 밝으면 검은 글자, 어두우면 흰 글자)
   if (ledValue > 128) {
     fill(0);
   } else {
@@ -36,4 +28,20 @@ function draw() {
   textSize(32);
   textAlign(CENTER, CENTER);
   text('밝기 ' + ledValue, width / 2, height / 2);
+}
+
+function mouseMoved() {
+  sendBrightness();
+}
+
+function mouseDragged() {
+  sendBrightness();
+}
+
+function sendBrightness() {
+  ledValue = constrain(int(map(mouseX, 0, width, 0, 255)), 0, 255);
+  if (serial.isOpen() && ledValue !== lastSent) {
+    serial.sendData(ledValue);
+    lastSent = ledValue;
+  }
 }

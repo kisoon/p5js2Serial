@@ -1,31 +1,46 @@
 let serial;
 let sensor = 0;
 let label = '';
+let clickX = 0;
+let clickY = 0;
 let pressedKey = '';
-let lastBrightness = -1;
-let lastKey = null;
+
 function setup() {
-  createCanvas(400, 300);
+  const canvas = createCanvas(400, 300);
   serial = createSerial();
   createSerialButton(serial);
-  serial.on('connect', () => { lastBrightness = -1; lastKey = null; });
+  canvas.mousePressed(sendMouse);
 }
+
 function draw() {
-  const received = serial.readData(2, ['number', 'string']);
-  if (received !== null) [sensor, label] = received;
+  serial.updateDatas();
+  sensor = Number(serial.readDatas(1));
+  label = serial.readDatas(2);
   background(30);
   fill(255);
-  textSize(18);
-  text(label + ': ' + sensor, 20, 50);
-  text('마우스: LED 밝기 / 키보드 a: 내장 LED', 20, 90);
-  text('키: ' + pressedKey, 20, 130);
-  const brightness = constrain(int(map(mouseX, 0, width, 0, 255)), 0, 255);
-  if (serial.isOpen() && (brightness !== lastBrightness || pressedKey !== lastKey)) {
-    // Exactly two fields: number + string (empty string is also a valid field).
-    serial.sendData(brightness, pressedKey);
-    lastBrightness = brightness;
-    lastKey = pressedKey;
-  }
+  textSize(17);
+  text(label + ' ' + sensor, 20, 45);
+  text('캔버스 클릭 위치의 X값 → D9 LED 밝기', 20, 85);
+  text('a 키를 누르고 있는 동안 → 내장 LED 켜기', 20, 120);
 }
-function keyPressed() { pressedKey = key; }
-function keyReleased() { pressedKey = ''; }
+
+
+function sendMouse() {
+  clickX = mouseX;
+  clickY = mouseY;
+  sendControls();
+}
+
+function keyPressed() {
+  pressedKey = key;
+  sendControls();
+}
+
+function keyReleased() {
+  pressedKey = '';
+  sendControls();
+}
+
+function sendControls() {
+  serial.sendData(clickX, clickY, pressedKey);  // 1: X, 2: Y, 3: 키
+}

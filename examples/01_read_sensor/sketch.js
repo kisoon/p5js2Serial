@@ -15,24 +15,17 @@ function setup() {
 }
 
 function draw() {
+  serial.updateDatas();
+  value = Number(serial.readDatas(1));
   background(17);
 
-  // 1. 아두이노가 보낸 가장 최근 한 줄을 가져온다. 예) "512"
-  //    아직 아무것도 받지 못했다면 null(없음)이 들어있다.
-  let message = serial.lastLine();
-
-  // 2. 받은 글자가 있으면 숫자로 바꾼다.  "512"(글자) → 512(숫자)
-  if (message) {
-    value = int(message);
-  }
-
-  // 3. 숫자(0~1023)를 원의 크기(20~360)로 바꿔서 그린다.
+  // 가변저항 값으로 원의 지름을 정합니다.
   let d = map(value, 0, 1023, 20, 360);
   noStroke();
   fill(0, 200, 255);
   circle(width / 2, height / 2, d);
 
-  // 4. 화면 아래에 글자 표시: 연결되었으면 숫자, 아니면 "연결 안 됨"
+  // 화면 아래에 글자 표시: 연결되었으면 숫자, 아니면 "연결 안 됨"
   fill(255);
   textSize(24);
   textAlign(CENTER, CENTER);
