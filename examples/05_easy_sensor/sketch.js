@@ -8,10 +8,11 @@ function setup() {
   createCanvas(400, 300);
   serial = createSerial();
   createSerialButton(serial);
+  serial.on('connect', () => { count = 0; });
+  serial.on('line', () => { count = serial.updateDatas(); });
 }
 
 function draw() {
-  count = serial.updateDatas();
   num = Number(serial.readDatas(1));
   letter = serial.readDatas(2);
   message = serial.readDatas(3);

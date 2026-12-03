@@ -15,10 +15,11 @@ function setup() {
   canvas.mousePressed(toggleLed);
   serial = createSerial();
   createSerialButton(serial);
+  serial.on('line', () => serial.updateDatas());
+  serial.on('connect', sendLed);
 }
 
 function draw() {
-  serial.updateDatas();
   pot = Number(serial.readDatas(1));
   button = Number(serial.readDatas(2));
   background(17);
@@ -52,5 +53,9 @@ function toggleLed() {
   if (!serial.isOpen()) return;
 
   ledOn = !ledOn;
+  sendLed();
+}
+
+function sendLed() {
   serial.sendData(Number(ledOn));  // 켜짐은 1, 꺼짐은 0
 }

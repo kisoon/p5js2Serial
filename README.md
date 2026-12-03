@@ -19,10 +19,13 @@ Arduino Uno와 p5.js 스케치가 USB로 값을 주고받습니다. **보낼 때
 sendData(analogRead(A0), 'A', "조도 센서");
 ```
 
-p5.js에서는 `draw()` 안에서 아래처럼 읽습니다. 변수 이름은 자유롭게 정할 수 있습니다.
+p5.js에서는 `setup()`에서 줄이 도착할 때마다 값을 갱신하도록 등록합니다. `draw()`가 잠시 멈춰도 다음 프레임에서 최근 값을 읽습니다.
 
 ```js
-const count = serial.updateDatas();
+// setup()에서 createSerial() 다음에 한 번 등록
+serial.on('line', () => serial.updateDatas());
+
+// draw()에서 읽기
 const sensor = Number(serial.readDatas(1));
 const letter = serial.readDatas(2);
 const message = serial.readDatas(3);
@@ -35,7 +38,7 @@ const message = serial.readDatas(3);
 | `Number(serial.readDatas(1))` | p5.js에서 계산에 쓸 숫자로 바꿉니다. `"007"`은 7, 빈 문자열은 0입니다. |
 | `serial.readDatas(2)`, `serial.readDatas(3)` | 두 번째와 세 번째 값입니다. 해당 순번이 없으면 빈 문자열입니다. |
 
-**한 프레임에서 갱신은 한 번만** 하세요. 그 뒤 여러 순번을 반복해 읽어도 같은 줄의 값입니다. 다음 줄이 아직 도착하지 않으면 마지막 값을 유지합니다. 다음 줄의 값이 세 개에서 한 개로 줄면 2번과 3번은 빈 문자열이 됩니다.
+`line` 콜백이 한 줄을 선택하면 `draw()`에서 여러 순번을 반복해 읽어도 같은 줄의 값입니다. 값의 개수도 필요하면 05 예제처럼 콜백에서 `updateDatas()`의 반환값을 저장하세요. 다음 줄이 아직 도착하지 않으면 마지막 값을 유지합니다. 다음 줄의 값이 세 개에서 한 개로 줄면 2번과 3번은 빈 문자열이 됩니다.
 
 ## p5.js에서 보내고 Arduino에서 읽기
 
@@ -92,10 +95,10 @@ function setup() {
   createCanvas(400, 300);
   serial = createSerial();
   createSerialButton(serial);
+  serial.on('line', () => serial.updateDatas());
 }
 
 function draw() {
-  serial.updateDatas();
   const sensor = Number(serial.readDatas(1));
   background(240);
   circle(width / 2, height / 2, map(sensor, 0, 1023, 10, 200));

@@ -12,10 +12,10 @@ function setup() {
   createCanvas(400, 400);
   serial = createSerial();
   createSerialButton(serial);
+  serial.on('line', () => serial.updateDatas());
 }
 
 function draw() {
-  serial.updateDatas();
   pot1 = Number(serial.readDatas(1));
   pot2 = Number(serial.readDatas(2));
   button = Number(serial.readDatas(3));
