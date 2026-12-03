@@ -22,53 +22,23 @@
 
 ### 1. Arduino에서 보내고 p5.js에서 읽기
 
-예제의 Arduino 함수 `sendData(...)` 한 번이 한 줄입니다. p5의 `serial.readDatas()`는 한 줄의 값을 **모두 문자열로 담은 배열**을 반환합니다. `values.length`가 이번에 받은 값의 개수입니다. 한 개를 보내도 같은 방법으로 읽습니다.
-
-| Arduino 코드 | p5에서 `readDatas()`로 읽은 값 | 개수 |
-|---|---|---|
-| `sendData("007");` | `["007"]` | 1 |
-| `sendData("007", 'A');` | `["007", "A"]` | 2 |
-| `sendData("007", 'A', "조도, 센서");` | `["007", "A", "조도, 센서"]` | 3 |
-
-**센서값 하나만 받을 때** Arduino에서 `sendData(analogRead(A0));`로 보냅니다. p5.js에서는 `draw()`에서 `serial.readDatas(receiveData)`를 호출합니다. 읽을 줄이 있어야 라이브러리가 `receiveData`를 실행하므로 스케치에 `if`를 쓸 필요가 없습니다.
+양쪽 모두 **보낸 순서대로 1번, 2번, 3번**을 읽습니다. Arduino에서 `sendData("007", 'A', "조도, 센서");`로 보냈다면 p5.js에서 아래처럼 변수에 담으세요. 변수 이름은 자유롭게 정할 수 있습니다.
 
 ```js
-let serial;
-let num = 0;
-
-function setup() {
-  createCanvas(200, 200);
-  serial = createSerial();
-  createSerialButton(serial);
-}
-
 function draw() {
-  serial.readDatas(receiveData);
+  serial.updateDatas();                  // 이번 프레임에서 읽을 한 줄 선택
+  let num = Number(serial.readDatas(1)); // "007" → 7
+  let letter = serial.readDatas(2);      // "A"
+  let message = serial.readDatas(3);     // "조도, 센서"
   background(240);
-  circle(100, 100, map(num, 0, 1023, 10, 180));
-}
-
-function receiveData(numberText) {
-  num = int(numberText);  // "512" → 512
+  text(letter + ' ' + message, 20, 30);
+  circle(100, 100, num);
 }
 ```
 
-새 데이터가 도착하기 전에는 `num`의 시작값인 0으로 그립니다. 이후에는 다음 줄이 올 때까지 마지막 센서값으로 계속 그립니다.
+`readDatas(순번)`은 텍스트를 돌려줍니다. 번호의 앞자리 0을 살리려면 `let code = serial.readDatas(1);`로 쓰세요. 첫 줄이 오기 전이나 해당 위치의 값이 없으면 빈 문자열이며, `Number('')`는 0입니다.
 
-**숫자·한 글자·문장을 함께 받을 때** 위 코드에 아래 두 변수를 추가하고 `receiveData`를 교체하세요. Arduino가 보낸 값이 순서대로 함수에 들어옵니다.
-
-```js
-let letter = '';
-let message = '';
-
-function receiveData(numberText, letterText = '', messageText = '') {
-  num = int(numberText);
-  letter = letterText;
-  message = messageText;
-}
-```
-
-`letterText = ''`는 두 번째 값이 생략되면 빈 문자열을 사용한다는 뜻입니다. 세 값을 보내다가 한 값만 보내면 이전 문자와 문장도 비워집니다. [05 센서 예제](examples/05_easy_sensor)에서 보낸 개수와 결과를 화면으로 확인할 수 있습니다.
+`updateDatas()`는 완성된 한 줄을 선택합니다. 새 줄이 없으면 이전 줄을 유지합니다. 한 프레임에서 여러 번 `readDatas(순번)`을 불러도 같은 줄을 읽습니다. 받은 개수가 필요하면 `let count = serial.updateDatas();`처럼 갱신하는 **그 한 줄**의 반환값을 담으세요. 세 값을 받다가 한 값만 받으면 `count`는 1이고 2·3번은 다시 빈 문자열입니다. [05 센서 예제](examples/05_easy_sensor)
 
 #### 배열로 직접 읽기
 
@@ -83,62 +53,39 @@ function receiveData(numberText, letterText = '', messageText = '') {
 
 ### 2. p5.js에서 마우스와 키보드 보내기
 
-연결 후 캔버스를 누르면 좌표 두 개, 키를 누르면 키 이름 한 개를 보냅니다. 쉼표와 줄바꿈은 라이브러리가 붙입니다.
+[06 양방향 예제](examples/06_easy_two_way)에서는 클릭·키 누름·키 떼기 모두 같은 세 값을 보냅니다. 클릭하면 저장해 둔 좌표를 바꾸고, 키를 누르면 키 이름을 바꿉니다. 키를 떼면 세 번째 값으로 빈 문자열을 보냅니다.
 
 ```js
-let serial;
-function setup() {
-  const canvas = createCanvas(400, 300);
-  serial = createSerial();
-  createSerialButton(serial);
-  canvas.mousePressed(() => serial.sendData(mouseX, mouseY));
-}
-
-function keyPressed() {
-  serial.sendData(key);
-}
+serial.sendData(clickX, clickY, pressedKey);  // 1 = X, 2 = Y, 3 = 키
 ```
+
+06의 `sketch.js`와 `.ino`를 같은 버전으로 사용하세요. 이전 버전은 클릭과 키를 각각 두 값과 한 값으로 보냈습니다.
 
 ### 3. Arduino IDE에서 예제 열기
 
 **각 예제의 `.ino` 파일 하나만 열어 보드와 포트를 선택하고 업로드하세요.** Arduino IDE에 추가로 설치할 라이브러리는 없습니다. p5.js 쪽은 같은 폴더의 `index.html`과 `sketch.js`를 사용합니다.
 
-예제에서 값을 보낼 때는 양쪽 모두 `sendData(...)`를 사용합니다. Arduino는 `loop()`에서 `readDatas()`를 한 번 호출해 마지막으로 받은 값들을 읽습니다. 뒤에 점과 이름을 붙여 쓸 값을 고릅니다.
+Arduino에서도 `loop()`마다 `updateDatas()`를 한 번 호출한 뒤 같은 순번으로 읽습니다. 반환값은 Arduino의 `String`입니다.
 
-| 예제 | p5.js에서 보내는 값 | Arduino의 `loop()`에서 사용하는 값 |
+| 예제 | p5.js에서 보내기 | Arduino에서 읽기 |
 |---|---|---|
-| 03 밝기 | `serial.sendData(ledValue)` | `int brightness = readDatas().brightness;` |
-| 04 켜기·끄기 | `serial.sendData(Number(ledOn))` | `int ledState = readDatas().ledState;` |
-| 06 좌표와 키 | `serial.sendData(mouseX, mouseY)` 또는 `serial.sendData(key)` | `received.mouseX`, `received.mouseY`, `received.pressedKey` |
+| 03 LED 밝기 | `serial.sendData(ledValue)` | `readDatas(1).toFloat()` |
+| 04 켜기·끄기 | `serial.sendData(Number(ledOn))` | `readDatas(1)` |
+| 06 좌표와 키 | `serial.sendData(clickX, clickY, pressedKey)` | X는 `readDatas(1)`, Y는 `readDatas(2)`, 키는 `readDatas(3)` |
 
-[03 LED 예제](examples/03_led_control/03_led_control.ino)는 밝기 하나를 받아 바로 사용합니다.
+p5.js에서 밝기를 0~255 정수로 보내는 경우의 활용 예입니다.
 
 ```cpp
 void loop() {
-  int brightness = readDatas().brightness;
-  analogWrite(LED_PIN, brightness);
+  updateDatas();
+  int brightness = readDatas(1).toInt();
+  analogWrite(9, brightness);
 }
 ```
 
-[06 양방향 예제](examples/06_easy_two_way/06_easy_two_way.ino)는 같은 방식으로 여러 값을 읽습니다. 아래처럼 한 번 읽은 결과에 `received`라는 이름을 붙이면 좌표와 키를 함께 꺼낼 수 있습니다.
+[03 전체 예제](examples/03_led_control/03_led_control.ino)는 소수 입력도 받고 D9 출력 범위를 0~255로 제한합니다. [06 전체 예제](examples/06_easy_two_way/06_easy_two_way.ino)는 클릭한 X와 키 이름을 LED 두 개에 적용합니다. 같은 업데이트에서 어느 순번이든 반복해 읽을 수 있습니다.
 
-```cpp
-const ReceivedData& received = readDatas();  // loop() 안에서 한 번
-double x = received.mouseX;
-double y = received.mouseY;
-String keyName = received.pressedKey;
-```
-
-`ReceivedData`의 항목 이름은 각 스케치 상단에 있습니다. `readDatas()`는 호출당 최대 한 줄을 처리하므로, 여러 항목을 쓸 때는 같은 결과에서 꺼내세요. 새 값이 없으면 이전 값을 유지합니다. 03은 밝기 0, 04는 LOW, 06은 좌표 (0, 0)과 빈 키 이름에서 시작합니다. 06에서 새 좌표가 오면 좌표만 바뀌고, 키를 놓으면 키 이름만 비워집니다.
-
-### 두 방향의 함수 사용 순서
-
-| 파일 | 연결 | 받기 | 보내기 |
-|---|---|---|---|
-| Arduino `.ino` | `setup()`에서 `Serial.begin(9600)` | `loop()`에서 `readDatas()` 결과를 이름으로 읽기 | `sendData(값1, 값2)` |
-| p5.js `sketch.js` | `setup()`에서 `createSerial()` | `draw()`에서 `serial.readDatas(receiveData)` 호출. `receiveData`에서 받은 순서대로 변수에 저장 | 마우스·키 이벤트에서 `serial.sendData(값1, 값2)` |
-
-Arduino 파일은 설정·수신 항목, `setup()`, `loop()`, 통신 함수 순서입니다. p5.js 파일은 변수, `setup()`, `draw()`, 수신 함수, 입력 이벤트 순서로 필요한 부분을 담았습니다. Arduino에서 보내기만 하는 01·02·05에는 수신 함수가 없고, p5.js에서 보내기만 하는 03에는 수신 콜백이 없습니다.
+Arduino 예제 파일 아래쪽의 `validPacket()`은 각 작품에서 사용할 입력 형식을 확인합니다. 03은 숫자 하나, 04는 켜기·끄기 한 값, 06은 좌표 두 개와 키 문자열 한 개를 받습니다. 형식과 맞지 않는 줄은 이전 출력을 유지합니다. 수신 형식 자체를 바꿔 응용할 때는 이 함수의 개수·형식 조건도 맞추세요.
 
 ### 예제 및 통신 규칙
 
@@ -157,7 +104,7 @@ Arduino 파일은 설정·수신 항목, `setup()`, `loop()`, 통신 함수 순�
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@c85fd337691175ca5fda8ab9515b2c718d2ca44a/lib/p5.serial2.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@4b51c0361381fa1a04e0d9e7dae380dd40ea8448/lib/p5.serial2.js"></script>
 ```
 
 **방법 B — 파일 다운로드**
@@ -208,14 +155,12 @@ function setup() {
 }
 
 function draw() {
-  serial.readDatas(receiveData);
+  serial.updateDatas();
+  value = Number(serial.readDatas(1));
   background(220);
   circle(width / 2, height / 2, map(value, 0, 1023, 10, 380));
 }
 
-function receiveData(sensorText) {
-  value = int(sensorText);
-}
 ```
 
 ### Arduino
@@ -239,7 +184,7 @@ function receiveData(sensorText) {
 1. `index.html`에서 p5 버전을 2.x로 하고, p5 **다음 줄**에 라이브러리 추가 (CDN 사용 — 파일 업로드 불필요)
    ```html
    <script src="https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js"></script>
-   <script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@c85fd337691175ca5fda8ab9515b2c718d2ca44a/lib/p5.serial2.js"></script>
+   <script src="https://cdn.jsdelivr.net/gh/kisoon/p5js2Serial@4b51c0361381fa1a04e0d9e7dae380dd40ea8448/lib/p5.serial2.js"></script>
    ```
    > 오프라인 수업 등 CDN을 쓰기 어려우면: 왼쪽 파일 목록 **`>`** → **`+`** → **Upload file** 로 `p5.serial2.js`를 올리고 `<script src="p5.serial2.js"></script>` 로 추가
 2. `sketch.js` 작성 → ▶ 실행 → 미리보기의 **[아두이노 연결]** 버튼 클릭
@@ -298,6 +243,8 @@ serial = createSerial({ baudRate: 115200, filters: 'arduino' });
 |---|---|---|
 | `lastLine()` | `string \| null` | **가장 최근에 받은 한 줄**. 버퍼를 소모하지 않음 → `draw()`에서 센서값 표시에 가장 편함 |
 | `lastNumbers(sep?)` | `number[]` | `lastLine()`을 숫자 배열로. `"12,34,56"` → `[12, 34, 56]` |
+| `updateDatas()` | 숫자 | 한 줄을 갱신하고 현재 값의 개수를 반환 |
+| `readDatas(순번)` | 문자열 | 갱신한 줄에서 해당 위치(1부터)의 텍스트 읽기. 없는 위치는 빈 문자열 |
 | `readDatas(receiveData)` | 배열 또는 `null` | 새 줄을 읽으면 각 값을 문자열로 수신 함수에 전달 |
 | `readDatas(...types)` | 배열 또는 `null` | 다음 한 줄의 개수 자동 인식, 지정하지 않은 위치는 문자열 |
 | `readLine()` | `string \| null` | 다음 한 줄 꺼내기 (없으면 `null`). `\r\n` 자동 제거 |
@@ -365,13 +312,11 @@ new p5((p) => {
     await serial.autoConnect();
   };
   p.draw = () => {
-    serial.readDatas(receiveData);
+    serial.updateDatas();
+    shade = p.map(Number(serial.readDatas(1)), 0, 1023, 0, 255);
     p.background(shade);
   };
 
-  function receiveData(sensorText) {
-    shade = p.map(p.int(sensorText), 0, 1023, 0, 255);
-  }
 });
 ```
 
@@ -387,7 +332,7 @@ const serial = new P5Serial2.Serial({ baudRate: 9600 });   // 또는 new p5.Seri
 
 ## 4. Arduino 쪽 작성 팁
 
-[예제 02](examples/02_multi_values)에서 `sendData(pot1, pot2, button)`으로 보내면 p5의 `receiveData(pot1Text, pot2Text, buttonText)`에 순서대로 들어옵니다. 가변저항 값과 버튼 값은 각각 `int()`로 변환합니다.
+[예제 02](examples/02_multi_values)에서 `sendData(pot1, pot2, button)`으로 보내면 p5.js에서 `serial.readDatas(1)`, `serial.readDatas(2)`, `serial.readDatas(3)`으로 두 가변저항과 버튼을 차례로 읽습니다.
 
 [예제 03](examples/03_led_control)에서는 마우스를 움직이거나 드래그할 때 p5에서 `serial.sendData(ledValue)`로 밝기를 보냅니다. Arduino에서는 한 줄이 완성되면 숫자를 읽어 D9에 출력합니다.
 
