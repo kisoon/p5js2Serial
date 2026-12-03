@@ -49,7 +49,7 @@ int main() {
   brightness::loop();
   assert(pwm == 0);  // Initial brightness until a line is complete.
   Serial.input = "8\r\n";
-  assert(brightness::readDatas() == 128 && pwm == 0);
+  assert(brightness::readDatas().brightness == 128 && pwm == 0);
   brightness::loop();
   assert(pwm == 128);
   Serial.input = "bad\\q\n12x\n2,4\n" + std::string(161, '9') + "\n255\n";
@@ -65,13 +65,13 @@ int main() {
   assert(pwm == 0);
 
   Serial.input = "-2\n300\n";
-  assert(brightness::readDatas() == 0);
-  assert(brightness::readDatas() == 255);
-  assert(brightness::readDatas() == 255);
+  assert(brightness::readDatas().brightness == 0);
+  assert(brightness::readDatas().brightness == 255);
+  assert(brightness::readDatas().brightness == 255);
 
   led = LOW;
   Serial.input = "1\n";
-  assert(toggle::readDatas() == HIGH && led == LOW);
+  assert(toggle::readDatas().ledState == HIGH && led == LOW);
   toggle::loop();
   assert(led == HIGH);
   Serial.input = "0\n";
@@ -79,19 +79,21 @@ int main() {
   assert(led == LOW);
   Serial.input = "399,20\n";
   Serial.output.clear();
-  mouseKey::readDatas();
-  assert(mouseKey::mouseX == 399 && mouseKey::mouseY == 20 && pwm == 0);
+  const mouseKey::ReceivedData& click = mouseKey::readDatas();
+  assert(click.mouseX == 399 && click.mouseY == 20 && pwm == 0);
+  Serial.input = "8,broken\n";
+  const mouseKey::ReceivedData& afterInvalid = mouseKey::readDatas();
+  assert(afterInvalid.mouseX == 399 && afterInvalid.mouseY == 20);
   mouseKey::loop();
   assert(pwm == 255 && Serial.output == "512,sensor\\,A0\n");
   Serial.input = "a\n";
-  mouseKey::readDatas();
-  assert(mouseKey::pressedKey == "a" && led == LOW);
+  assert(mouseKey::readDatas().pressedKey == "a" && led == LOW);
   mouseKey::loop();
   assert(led == HIGH);
   Serial.input = "0,30\n";
   mouseKey::loop();
-  assert(pwm == 0 && led == HIGH && mouseKey::mouseY == 30);
+  assert(pwm == 0 && led == HIGH && mouseKey::readDatas().mouseY == 30);
   Serial.input = "\n";
   mouseKey::loop();
-  assert(led == LOW && mouseKey::pressedKey == "");
+  assert(led == LOW && mouseKey::readDatas().pressedKey == "");
 }

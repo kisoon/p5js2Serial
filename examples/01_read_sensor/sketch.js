@@ -14,10 +14,6 @@ function setup() {
   // serial.autoConnect();
 }
 
-function receiveData(sensorText) {
-  value = int(sensorText);  // "512" → 512
-}
-
 function draw() {
   serial.readDatas(receiveData);
   background(17);
@@ -37,4 +33,8 @@ function draw() {
   } else {
     text('연결 안 됨', width / 2, height - 40);
   }
+}
+
+function receiveData(sensorText) {
+  value = int(sensorText);  // "512" → 512
 }

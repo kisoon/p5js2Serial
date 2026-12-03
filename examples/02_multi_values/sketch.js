@@ -14,12 +14,6 @@ function setup() {
   createSerialButton(serial);
 }
 
-function receiveData(pot1Text, pot2Text = '0', buttonText = '0') {
-  pot1 = int(pot1Text);
-  pot2 = int(pot2Text);
-  button = int(buttonText);
-}
-
 function draw() {
   serial.readDatas(receiveData);
   background(17);
@@ -49,4 +43,10 @@ function draw() {
   text('가변저항1: ' + pot1, 50, 90);
   text('가변저항2: ' + pot2, 50, 170);
   text('버튼: ' + button, 50, 370);
+}
+
+function receiveData(pot1Text, pot2Text = '0', buttonText = '0') {
+  pot1 = int(pot1Text);
+  pot2 = int(pot2Text);
+  button = int(buttonText);
 }

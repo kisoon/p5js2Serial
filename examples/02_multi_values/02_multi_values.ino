@@ -3,6 +3,7 @@
 
 const int BUTTON_PIN = 2;
 
+// 송신 함수 선언 · 사용 예는 아래 loop()에 있습니다.
 template<typename T> void writeField(T value);
 template<typename T> void sendData(const T& value);
 template<typename T, typename U, typename... Rest>

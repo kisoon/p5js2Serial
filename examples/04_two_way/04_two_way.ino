@@ -5,7 +5,13 @@
 
 const int BUTTON_PIN = 2;
 
-int readDatas();
+// 이 예제가 p5.js에서 받는 값
+struct ReceivedData {
+  int ledState = LOW;
+};
+const ReceivedData& readDatas();
+void updateReceived(ReceivedData& received, int count, char* values[]);
+// 송신 함수 선언 · 사용 예는 아래 loop()에 있습니다.
 template<typename T> void writeField(T value);
 template<typename T> void sendData(const T& value);
 template<typename T, typename U, typename... Rest>
@@ -19,7 +25,7 @@ void setup() {
 
 void loop() {
   // ---------- 받기 ----------
-  int ledState = readDatas();
+  int ledState = readDatas().ledState;
   digitalWrite(LED_BUILTIN, ledState);
 
   // ---------- 보내기 ----------
@@ -36,7 +42,7 @@ void loop() {
 
 // ── 통신 함수 · 작품을 바꿀 때는 위쪽 코드를 수정하세요 ──
 // 한 줄이 완성될 때까지 입력을 모읍니다. 아직 줄바꿈이 없으면 바로 돌아갑니다.
-const char* readSerialLine() {
+char* readSerialLine() {
   const int maxBytes = 160;
   static char line[maxBytes + 2];
   static int used = 0;
@@ -60,14 +66,50 @@ const char* readSerialLine() {
   return nullptr;
 }
 
-int readDatas() {
-  static int lastValue = LOW;
-  const char* line = readSerialLine();
-  if (line) {
-    if (strcmp(line, "1") == 0 || strcmp(line, "true") == 0) lastValue = HIGH;
-    if (strcmp(line, "0") == 0 || strcmp(line, "false") == 0) lastValue = LOW;
+// 쉼표로 나눈 각 값의 시작 위치를 저장합니다. 잘못된 줄은 0을 반환합니다.
+int splitValues(char* line, char* values[], int capacity) {
+  int count = 1;
+  char* out = line;
+  values[0] = out;
+  while (*line) {
+    char ch = *line++;
+    if (ch == '\\') {
+      ch = *line++;
+      if (ch == 'n') ch = '\n';
+      else if (ch == 'r') ch = '\r';
+      else if (ch != ',' && ch != '\\') return 0;
+      *out++ = ch;
+    } else if (ch == ',') {
+      if (count == capacity) return 0;
+      *out++ = 0;
+      values[count++] = out;
+    } else {
+      *out++ = ch;
+    }
   }
-  return lastValue;
+  *out = 0;
+  return count;
+}
+
+void updateReceived(ReceivedData& received, int count, char* values[]) {
+  if (count != 1) return;
+  if (strcmp(values[0], "1") == 0 || strcmp(values[0], "true") == 0) {
+    received.ledState = HIGH;
+  } else if (strcmp(values[0], "0") == 0 || strcmp(values[0], "false") == 0) {
+    received.ledState = LOW;
+  }
+}
+
+// 한 번에 최대 한 줄을 읽고, 지금까지 받은 값을 돌려줍니다.
+const ReceivedData& readDatas() {
+  static ReceivedData received;
+  char* line = readSerialLine();
+  if (line) {
+    char* values[8];
+    int count = splitValues(line, values, 8);
+    if (count > 0) updateReceived(received, count, values);
+  }
+  return received;
 }
 
 // 한 값 안의 쉼표, 역슬래시, 줄바꿈을 글자 그대로 전달합니다.

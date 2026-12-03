@@ -103,26 +103,42 @@ function keyPressed() {
 
 **각 예제의 `.ino` 파일 하나만 열어 보드와 포트를 선택하고 업로드하세요.** Arduino IDE에 추가로 설치할 라이브러리는 없습니다. p5.js 쪽은 같은 폴더의 `index.html`과 `sketch.js`를 사용합니다.
 
-| 하고 싶은 일 | Arduino 코드 | 수정할 위치 |
-|---|---|---|
-| 센서값 보내기 | `sendData(analogRead(A0));` | 01의 `loop()` |
-| 값 여러 개 보내기 | `sendData(pot1, pot2, button);` | 02의 `loop()` |
-| LED 밝기 받기 | `int brightness = readDatas();` | 03의 `loop()` |
-| 켜기·끄기 값 받기 | `int ledState = readDatas();` | 04의 `loop()` |
-| 좌표와 키를 함께 받기 | `readDatas();` | 06의 `loop()` |
+예제에서 값을 보낼 때는 양쪽 모두 `sendData(...)`를 사용합니다. Arduino는 `loop()`에서 `readDatas()`를 한 번 호출해 마지막으로 받은 값들을 읽습니다. 뒤에 점과 이름을 붙여 쓸 값을 고릅니다.
 
-[03 LED 예제](examples/03_led_control/03_led_control.ino)에서는 값을 받아 변수에 담는 줄과 LED에 적용하는 줄을 나란히 볼 수 있습니다.
+| 예제 | p5.js에서 보내는 값 | Arduino의 `loop()`에서 사용하는 값 |
+|---|---|---|
+| 03 밝기 | `serial.sendData(ledValue)` | `int brightness = readDatas().brightness;` |
+| 04 켜기·끄기 | `serial.sendData(Number(ledOn))` | `int ledState = readDatas().ledState;` |
+| 06 좌표와 키 | `serial.sendData(mouseX, mouseY)` 또는 `serial.sendData(key)` | `received.mouseX`, `received.mouseY`, `received.pressedKey` |
+
+[03 LED 예제](examples/03_led_control/03_led_control.ino)는 밝기 하나를 받아 바로 사용합니다.
 
 ```cpp
 void loop() {
-  int brightness = readDatas();
+  int brightness = readDatas().brightness;
   analogWrite(LED_PIN, brightness);
 }
 ```
 
-p5.js가 `serial.sendData(128)`을 보내면 `readDatas()`가 정수 `128`을 돌려줍니다. 새 줄이 오기 전에는 마지막 밝기를 계속 돌려줍니다. 처음에는 0이고, 유효한 숫자는 0~255 범위로 제한합니다. [04 예제](examples/04_two_way/04_two_way.ino)도 같은 방식으로 LED 상태를 읽습니다.
+[06 양방향 예제](examples/06_easy_two_way/06_easy_two_way.ino)는 같은 방식으로 여러 값을 읽습니다. 아래처럼 한 번 읽은 결과에 `received`라는 이름을 붙이면 좌표와 키를 함께 꺼낼 수 있습니다.
 
-[06 양방향 예제](examples/06_easy_two_way/06_easy_two_way.ino)는 클릭 좌표 두 개와 키 이름 한 개를 구별합니다. 이 예제의 `readDatas()`는 수신 함수 `receiveData(int count, char* values[])`를 호출하고, `loop()`에서는 `mouseX`, `mouseY`, `pressedKey`를 사용합니다. 수신 함수는 한 줄에 최대 8개 값, 줄 끝을 제외한 160바이트까지 처리합니다. `values` 안의 텍스트를 다음 호출까지 보관하려면 `String` 변수에 복사하세요.
+```cpp
+const ReceivedData& received = readDatas();  // loop() 안에서 한 번
+double x = received.mouseX;
+double y = received.mouseY;
+String keyName = received.pressedKey;
+```
+
+`ReceivedData`의 항목 이름은 각 스케치 상단에 있습니다. `readDatas()`는 호출당 최대 한 줄을 처리하므로, 여러 항목을 쓸 때는 같은 결과에서 꺼내세요. 새 값이 없으면 이전 값을 유지합니다. 03은 밝기 0, 04는 LOW, 06은 좌표 (0, 0)과 빈 키 이름에서 시작합니다. 06에서 새 좌표가 오면 좌표만 바뀌고, 키를 놓으면 키 이름만 비워집니다.
+
+### 두 방향의 함수 사용 순서
+
+| 파일 | 연결 | 받기 | 보내기 |
+|---|---|---|---|
+| Arduino `.ino` | `setup()`에서 `Serial.begin(9600)` | `loop()`에서 `readDatas()` 결과를 이름으로 읽기 | `sendData(값1, 값2)` |
+| p5.js `sketch.js` | `setup()`에서 `createSerial()` | `draw()`에서 `serial.readDatas(receiveData)` 호출. `receiveData`에서 받은 순서대로 변수에 저장 | 마우스·키 이벤트에서 `serial.sendData(값1, 값2)` |
+
+Arduino 파일은 설정·수신 항목, `setup()`, `loop()`, 통신 함수 순서입니다. p5.js 파일은 변수, `setup()`, `draw()`, 수신 함수, 입력 이벤트 순서로 필요한 부분을 담았습니다. Arduino에서 보내기만 하는 01·02·05에는 수신 함수가 없고, p5.js에서 보내기만 하는 03에는 수신 콜백이 없습니다.
 
 ### 예제 및 통신 규칙
 

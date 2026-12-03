@@ -1,10 +1,13 @@
 // 05. A0 센서값에 문자와 문장을 추가해 p5.js로 보내기
+// 송신 함수 선언 · 사용 예는 아래 loop()에 있습니다.
 template<typename T> void writeField(T value);
 template<typename T> void sendData(const T& value);
 template<typename T, typename U, typename... Rest>
 void sendData(const T& first, const U& second, const Rest&... rest);
 
-void setup() { Serial.begin(9600); }
+void setup() {
+  Serial.begin(9600);
+}
 
 void loop() {
   int sensor = analogRead(A0);

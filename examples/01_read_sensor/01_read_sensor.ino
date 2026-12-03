@@ -1,6 +1,7 @@
 // 01. 가변저항 값을 한 줄씩 보내기
 // 배선: 가변저항 가운데 핀 → A0, 양쪽 → 5V / GND
 
+// 송신 함수 선언 · 사용 예는 아래 loop()에 있습니다.
 template<typename T> void writeField(T value);
 template<typename T> void sendData(const T& value);
 template<typename T, typename U, typename... Rest>

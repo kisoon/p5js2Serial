@@ -16,6 +16,20 @@ function setup() {
   });
 }
 
+function draw() {
+  background(ledValue, ledValue * 0.8, 0);
+
+  // 글자 표시 (배경이 밝으면 검은 글자, 어두우면 흰 글자)
+  if (ledValue > 128) {
+    fill(0);
+  } else {
+    fill(255);
+  }
+  textSize(32);
+  textAlign(CENTER, CENTER);
+  text('밝기 ' + ledValue, width / 2, height / 2);
+}
+
 function mouseMoved() {
   sendBrightness();
 }
@@ -30,18 +44,4 @@ function sendBrightness() {
     serial.sendData(ledValue);
     lastSent = ledValue;
   }
-}
-
-function draw() {
-  background(ledValue, ledValue * 0.8, 0);
-
-  // 글자 표시 (배경이 밝으면 검은 글자, 어두우면 흰 글자)
-  if (ledValue > 128) {
-    fill(0);
-  } else {
-    fill(255);
-  }
-  textSize(32);
-  textAlign(CENTER, CENTER);
-  text('밝기 ' + ledValue, width / 2, height / 2);
 }

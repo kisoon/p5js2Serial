@@ -9,6 +9,21 @@ function setup() {
   canvas.mousePressed(sendMouse);
 }
 
+function draw() {
+  serial.readDatas(receiveData);
+  background(30);
+  fill(255);
+  textSize(17);
+  text(label + ' ' + sensor, 20, 45);
+  text('캔버스 클릭 위치의 X값 → D9 LED 밝기', 20, 85);
+  text('a 키를 누르고 있는 동안 → 내장 LED 켜기', 20, 120);
+}
+
+function receiveData(numberText, labelText = '') {
+  sensor = int(numberText);
+  label = labelText;
+}
+
 function sendMouse() {
   serial.sendData(mouseX, mouseY);
 }
@@ -19,19 +34,4 @@ function keyPressed() {
 
 function keyReleased() {
   serial.sendData('');
-}
-
-function receiveData(numberText, labelText = '') {
-  sensor = int(numberText);
-  label = labelText;
-}
-
-function draw() {
-  serial.readDatas(receiveData);
-  background(30);
-  fill(255);
-  textSize(17);
-  text(label + ' ' + sensor, 20, 45);
-  text('캔버스 클릭 위치의 X값 → D9 LED 밝기', 20, 85);
-  text('a 키를 누르고 있는 동안 → 내장 LED 켜기', 20, 120);
 }

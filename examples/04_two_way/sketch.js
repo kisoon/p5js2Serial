@@ -17,11 +17,6 @@ function setup() {
   createSerialButton(serial);
 }
 
-function receiveData(potText, buttonText = '0') {
-  pot = int(potText);
-  button = int(buttonText);
-}
-
 function draw() {
   serial.readDatas(receiveData);
   background(17);
@@ -46,6 +41,11 @@ function draw() {
   } else {
     text('LED: 꺼짐 (클릭하면 켜기)', 20, 370);
   }
+}
+
+function receiveData(potText, buttonText = '0') {
+  pot = int(potText);
+  button = int(buttonText);
 }
 
 // ---------- 보내기 ----------
