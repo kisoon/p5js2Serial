@@ -116,3 +116,22 @@ test('one-based field reads share one packet until the next update', () => {
   s.clear();
   assert.equal(s.readDatas(1), '');
 });
+
+test('buffer overflow never turns a truncated numeric suffix into a new sample', () => {
+  const s = new Serial({ maxBuffer: 6 });
+  feed(s, '7\n');
+  s.updateDatas();
+  feed(s, '12345\n8\n');
+  assert.equal(s.updateDatas(), 1);
+  assert.equal(s.readDatas(1), '7');
+  s.updateDatas();
+  assert.equal(s.readDatas(1), '8');
+  feed(s, 'x\n11\n22\n'); // Overflow ends exactly at a newline.
+  s.updateDatas();
+  assert.equal(s.readDatas(1), '11');
+  s.updateDatas();
+  assert.equal(s.readDatas(1), '22');
+  feed(s, '12\0x\n');
+  s.updateDatas();
+  assert.equal(s.readDatas(1), '22');
+});

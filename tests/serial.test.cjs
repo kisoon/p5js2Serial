@@ -141,3 +141,58 @@ test('pending port open also has bounded close wait', { timeout: 2000 }, async (
   assert.equal(serial.state, 'closed');
   assert.equal(closed, 1);
 });
+
+test('invalid byte counts and empty delimiters leave the receive buffer intact', () => {
+  const serial = new Serial();
+  serial._onBytes(Uint8Array.of(65, 10));
+  for (const size of [-1, 0.5, NaN]) assert.throws(() => serial.readBytes(size), TypeError);
+  assert.throws(() => serial.readUntil(''), TypeError);
+  assert.equal(serial.readLine(), 'A');
+});
+
+test('unsupported Web Serial keeps its explanation on the disabled button', () => {
+  const { createSerialButton } = require('../lib/p5.serial2.js');
+  const button = { elt: { addEventListener() {} } };
+  createSerialButton({ createButton: () => button }, new Serial());
+  assert.equal(button.elt.disabled, true);
+  assert.equal(button.elt.textContent, 'Web Serial 미지원 브라우저');
+});
+
+test('a fatal reader error ends the connection without reacquiring the broken stream', async () => {
+  const serial = new Serial({ bootDelay: 0 });
+  let errors = 0;
+  let disconnects = 0;
+  serial.on('error', () => errors++);
+  serial.on('disconnect', () => disconnects++);
+  let controller;
+  const port = {
+    open() { this.readable = new ReadableStream({ start(c) { controller = c; } }); },
+    async close() { this.readable = null; }
+  };
+  assert.equal(await serial._openPort(port), true);
+  const finished = serial._readLoopDone;
+  controller.error(new Error('device lost'));
+  await finished;
+  assert.equal(serial.isOpen(), false);
+  assert.equal(errors, 1);
+  assert.equal(disconnects, 1);
+});
+
+test('a recoverable USB read error switches to the replacement stream', async () => {
+  const serial = new Serial({ bootDelay: 0 });
+  let controller;
+  const port = {
+    open() { this.readable = new ReadableStream({ start(c) { controller = c; } }); },
+    async close() { this.readable = null; }
+  };
+  await serial._openPort(port);
+  let replacement;
+  port.readable = new ReadableStream({ start(c) { replacement = c; } });
+  controller.error(new DOMException('frame', 'FramingError'));
+  const line = new Promise(resolve => serial.on('line', resolve));
+  replacement.enqueue(new TextEncoder().encode('123\n'));
+  assert.equal(await line, '123');
+  assert.equal(serial.updateDatas(), 1);
+  assert.equal(serial.readDatas(1), '123');
+  assert.equal(await serial.close(), true);
+});
