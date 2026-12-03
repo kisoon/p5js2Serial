@@ -3,17 +3,14 @@
 // 마우스를 좌우로 움직이면 0 ~ 255 숫자를 아두이노로 보냄
 
 let serial;
-let ledValue = 0;    // 지금 보낼 밝기 (0 ~ 255)
-let lastSent = -1;   // 마지막으로 보낸 밝기 (처음엔 아직 안 보냈으니 -1)
+let ledValue = 0;    // 지금 밝기 (0 ~ 255)
 
 function setup() {
   createCanvas(400, 400);
   serial = createSerial();
   createSerialButton(serial);
-  serial.on('connect', () => {
-    lastSent = -1;
-    sendBrightness();
-  });
+  // 연결될 때(다시 연결 포함) 아두이노가 다시 시작하므로 지금 밝기를 한 번 보냅니다.
+  serial.on('connect', sendBrightness);
 }
 
 function draw() {
@@ -31,17 +28,22 @@ function draw() {
 }
 
 function mouseMoved() {
-  sendBrightness();
+  updateBrightness();
 }
 
 function mouseDragged() {
-  sendBrightness();
+  updateBrightness();
+}
+
+// 마우스 X 위치(0 ~ 400)를 밝기(0 ~ 255)로 바꾸고, 바뀌었을 때만 보냅니다.
+function updateBrightness() {
+  let next = constrain(int(map(mouseX, 0, width, 0, 255)), 0, 255);
+  if (next != ledValue) {
+    ledValue = next;
+    sendBrightness();
+  }
 }
 
 function sendBrightness() {
-  ledValue = constrain(int(map(mouseX, 0, width, 0, 255)), 0, 255);
-  if (serial.isOpen() && ledValue !== lastSent) {
-    serial.sendData(ledValue);
-    lastSent = ledValue;
-  }
+  serial.sendData(ledValue);   // 예: "128" 한 줄 (연결 전이면 보내지 않음)
 }

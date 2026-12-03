@@ -1,4 +1,4 @@
-// 01. 가변저항(A0) 값 읽기
+// 01. 가변저항(A0) 값 받기
 // Arduino: 01_read_sensor.ino 업로드 → "512" 같은 숫자를 한 줄씩 보냄
 // 사용법: [아두이노 연결] 버튼 → 포트 선택
 
@@ -15,8 +15,8 @@ function setup() {
 }
 
 function draw() {
-  serial.updateDatas();
-  value = Number(serial.readDatas(1));
+  serial.updateDatas();                // 가장 최근에 받은 줄을 고릅니다.
+  value = Number(serial.readDatas(1)); // 첫 번째 값 "512" → 512
   background(17);
 
   // 가변저항 값으로 원의 지름을 정합니다.

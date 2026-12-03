@@ -1,4 +1,4 @@
-// Compile the actual .ino files with Arduino core stubs and no add-on include path.
+// Compile the actual .ino files with Arduino core stubs and run their loop().
 #include "arduino-mock/Arduino.h"
 #include <cassert>
 #include <math.h>
@@ -38,60 +38,77 @@ namespace mouseKey {
 }
 
 int main() {
+  // Sending: numbers, characters, text with commas, true/false as 1/0.
   sensor::loop();
   multi::loop();
   mixed::loop();
-  mixed::sendData("007", ',', String("조도, 센서"));
-  assert(Serial.output == "512\n512,300,1\n512\n007,\\,,조도\\, 센서\n");
+  mixed::sendData("007", ',', String("조도, 센서"), true, false);
+  assert(Serial.output == "512\n512,300,1\n512\n007,\\,,조도\\, 센서,1,0\n");
 
+  // 03: brightness starts at 0 and changes only when a line is complete.
   pwm = -1;
   Serial.input = "12";
   brightness::loop();
-  assert(pwm == 0);  // Initial brightness until a line is complete.
+  assert(pwm == 0);
   Serial.input = "8\r\n";
-  assert(brightness::updateDatas() == 1 && brightness::readDatas(1) == "128" && pwm == 0);
   brightness::loop();
   assert(pwm == 128);
-  Serial.input = "bad\\q\n12x\n2,4\n" + std::string(161, '9') + "\n255\n";
-  for (int i = 0; i < 4; i++) {
-    brightness::loop();
-    assert(pwm == 128);
-  }
+  // Several lines between two loop() calls: the newest one wins.
+  Serial.input = "10\n20\n30\n";
+  brightness::loop();
+  assert(pwm == 30);
+  Serial.input = "300\n";
   brightness::loop();
   assert(pwm == 255);
-
-  Serial.input = "0\n";
+  Serial.input = "-5\n";
   brightness::loop();
   assert(pwm == 0);
-
-  Serial.input = "-2\n300\n";
+  // 160 bytes fit; a longer line is skipped and reception continues.
+  Serial.input = "5" + std::string(159, ' ') + "\n";
   brightness::loop();
-  assert(pwm == 0);
+  assert(pwm == 5);
+  Serial.input = std::string(161, '9') + "\n77\n";
   brightness::loop();
-  assert(pwm == 255);
-  assert(brightness::readDatas(1) == "300"); // Raw text is independent of the output limit.
-  pwm = 0;
+  assert(pwm == 77);
+  Serial.input = std::string(300, '9');
+  brightness::loop();
+  Serial.input = "\n";
+  brightness::loop();
+  assert(pwm == 77);
 
-  led = LOW;
+  // 04: 1 turns the LED on, 0 turns it off, while sensor values keep going out.
+  led = -1;
+  Serial.output.clear();
   Serial.input = "1\n";
-  assert(toggle::updateDatas() == 1 && toggle::readDatas(1) == "1" && led == LOW);
   toggle::loop();
-  assert(led == HIGH);
+  assert(led == HIGH && Serial.output == "512,1\n");
   Serial.input = "0\n";
   toggle::loop();
   assert(led == LOW);
-  Serial.input = "399,20,가\\,나\n0,30,a\n";
+
+  // 06: click X sets D9, key "a" lights the built-in LED, text values keep commas.
   Serial.output.clear();
+  Serial.input = "399,20,a\n";
+  mouseKey::loop();
+  assert(pwm == 255 && led == HIGH && Serial.output == "512,sensor\\,A0\n");
+  Serial.input = "0,30,\n";
+  mouseKey::loop();
+  assert(pwm == 0 && led == LOW);
+  Serial.input = "200,0,\\,\n";
+  mouseKey::loop();
+  assert(pwm == 127 && led == LOW && mouseKey::readDatas(3) == ",");
+
+  // Shared receive code: up to 8 values, escapes, empty lines, unfinished lines.
+  Serial.input = "1,2,3,4,5,6,7,8,9\n";
+  assert(mouseKey::updateDatas() == 8);
+  assert(mouseKey::readDatas(8) == "8" && mouseKey::readDatas(9) == "" && mouseKey::readDatas(0) == "");
+  Serial.input = "a\\\\b\\nc,d\\q,e\\\n";
   assert(mouseKey::updateDatas() == 3);
-  assert(mouseKey::readDatas(3) == "가,나" && mouseKey::readDatas(1) == "399");
-  assert(mouseKey::readDatas(0) == "" && mouseKey::readDatas(4) == "");
-  assert(mouseKey::readDatas(2) == "20"); // Reading again must not consume the next packet.
-  mouseKey::loop();
-  assert(pwm == 0 && led == HIGH && Serial.output == "512,sensor\\,A0\n");
-  Serial.input = "8,broken,\n";
-  mouseKey::loop();
-  assert(mouseKey::readDatas(2) == "30" && led == HIGH);
-  Serial.input = "399,30,\n";
-  mouseKey::loop();
-  assert(led == LOW && pwm == 255 && mouseKey::readDatas(3) == "");
+  assert(mouseKey::readDatas(1) == "a\\b\nc" && mouseKey::readDatas(2) == "d\\q" && mouseKey::readDatas(3) == "e\\");
+  Serial.input = "\n";
+  assert(mouseKey::updateDatas() == 1 && mouseKey::readDatas(1) == "");
+  Serial.input = "5,6\n7";
+  assert(mouseKey::updateDatas() == 2 && mouseKey::readDatas(2) == "6");
+  Serial.input = "\n";
+  assert(mouseKey::updateDatas() == 1 && mouseKey::readDatas(1) == "7");
 }

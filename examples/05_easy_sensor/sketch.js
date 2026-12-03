@@ -1,8 +1,12 @@
+// 05. 숫자·문자·문장을 함께 받기
+// Arduino: 05_easy_sensor.ino 업로드 → loop()에서 고른 sendData 줄에 따라 값 1~3개를 보냄
+// 사용법: [아두이노 연결] 버튼 → 포트 선택. 화면에 받은 값의 개수와 값이 표시됩니다.
+
 let serial;
-let num = 0;
-let letter = '';
-let message = '';
-let count = 0;
+let count = 0;      // 이번 줄에 들어 있는 값의 개수
+let num = 0;        // 1번: 센서값
+let letter = '';    // 2번: 문자 (없으면 빈 글자)
+let message = '';   // 3번: 문장 (없으면 빈 글자)
 
 function setup() {
   createCanvas(400, 300);

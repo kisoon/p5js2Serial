@@ -6,6 +6,7 @@
 class String {
  std::string value;
  public: String(const char* text):value(text){} const char* c_str() const { return value.c_str(); }
+ long toInt() const { return std::atol(value.c_str()); }
  float toFloat() const { return std::strtof(value.c_str(), nullptr); }
  bool operator==(const char* text) const { return value == text; }
 };
