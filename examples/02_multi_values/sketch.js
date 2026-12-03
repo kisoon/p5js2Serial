@@ -15,7 +15,10 @@ function setup() {
 }
 
 function draw() {
-  serial.readDatas(receiveData);
+  serial.updateDatas();
+  pot1 = Number(serial.readDatas(1));
+  pot2 = Number(serial.readDatas(2));
+  button = Number(serial.readDatas(3));
   background(17);
 
   // 가변저항 1 → 파란 막대 길이
@@ -43,10 +46,4 @@ function draw() {
   text('가변저항1: ' + pot1, 50, 90);
   text('가변저항2: ' + pot2, 50, 170);
   text('버튼: ' + button, 50, 370);
-}
-
-function receiveData(pot1Text, pot2Text = '0', buttonText = '0') {
-  pot1 = int(pot1Text);
-  pot2 = int(pot2Text);
-  button = int(buttonText);
 }

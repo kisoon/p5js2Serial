@@ -15,7 +15,8 @@ function setup() {
 }
 
 function draw() {
-  serial.readDatas(receiveData);
+  serial.updateDatas();
+  value = Number(serial.readDatas(1));
   background(17);
 
   // 가변저항 값으로 원의 지름을 정합니다.
@@ -33,8 +34,4 @@ function draw() {
   } else {
     text('연결 안 됨', width / 2, height - 40);
   }
-}
-
-function receiveData(sensorText) {
-  value = int(sensorText);  // "512" → 512
 }

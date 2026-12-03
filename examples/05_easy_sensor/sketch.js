@@ -11,7 +11,10 @@ function setup() {
 }
 
 function draw() {
-  serial.readDatas(receiveData);
+  count = serial.updateDatas();
+  num = Number(serial.readDatas(1));
+  letter = serial.readDatas(2);
+  message = serial.readDatas(3);
 
   background(30);
   fill(255);
@@ -20,11 +23,4 @@ function draw() {
   text(num + ' ' + letter + ' ' + message, 20, 65);
   fill(0, 200, 255);
   circle(width / 2, height / 2, map(num, 0, 1023, 10, 180));
-}
-
-function receiveData(numberText, letterText = '', messageText = '') {
-  num = int(numberText);
-  letter = letterText;
-  message = messageText;
-  count = arguments.length;  // 이번에 실제로 받은 값의 개수
 }

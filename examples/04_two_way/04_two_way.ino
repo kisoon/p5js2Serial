@@ -5,12 +5,8 @@
 
 const int BUTTON_PIN = 2;
 
-// 이 예제가 p5.js에서 받는 값
-struct ReceivedData {
-  int ledState = LOW;
-};
-const ReceivedData& readDatas();
-void updateReceived(ReceivedData& received, int count, char* values[]);
+int updateDatas();
+String readDatas(int position);
 // 송신 함수 선언 · 사용 예는 아래 loop()에 있습니다.
 template<typename T> void writeField(T value);
 template<typename T> void sendData(const T& value);
@@ -25,7 +21,9 @@ void setup() {
 
 void loop() {
   // ---------- 받기 ----------
-  int ledState = readDatas().ledState;
+  updateDatas();
+  String command = readDatas(1);
+  int ledState = (command == "1" || command == "true") ? HIGH : LOW;
   digitalWrite(LED_BUILTIN, ledState);
 
   // ---------- 보내기 ----------
@@ -91,25 +89,34 @@ int splitValues(char* line, char* values[], int capacity) {
   return count;
 }
 
-void updateReceived(ReceivedData& received, int count, char* values[]) {
-  if (count != 1) return;
-  if (strcmp(values[0], "1") == 0 || strcmp(values[0], "true") == 0) {
-    received.ledState = HIGH;
-  } else if (strcmp(values[0], "0") == 0 || strcmp(values[0], "false") == 0) {
-    received.ledState = LOW;
-  }
+// 이 예제에서 사용할 수 있는 한 줄인지 확인합니다.
+bool validPacket(int count, char* values[]) {
+  return count == 1 && (!strcmp(values[0], "0") || !strcmp(values[0], "1") ||
+                        !strcmp(values[0], "true") || !strcmp(values[0], "false"));
 }
 
-// 한 번에 최대 한 줄을 읽고, 지금까지 받은 값을 돌려줍니다.
-const ReceivedData& readDatas() {
-  static ReceivedData received;
+// 승인된 한 줄의 텍스트를 다음 갱신까지 보관합니다.
+char savedPacket[161];
+const char* savedValues[8];
+int savedCount = 0;
+
+int updateDatas() {
   char* line = readSerialLine();
-  if (line) {
-    char* values[8];
-    int count = splitValues(line, values, 8);
-    if (count > 0) updateReceived(received, count, values);
+  if (!line) return savedCount;
+  size_t size = strlen(line) + 1;
+  char* values[8];
+  int count = splitValues(line, values, 8);
+  if (validPacket(count, values)) {
+    memcpy(savedPacket, line, size);
+    for (int i = 0; i < count; ++i) savedValues[i] = savedPacket + (values[i] - line);
+    savedCount = count;
   }
-  return received;
+  return savedCount;
+}
+
+String readDatas(int position) {
+  if (position < 1 || position > savedCount) return "";
+  return savedValues[position - 1];
 }
 
 // 한 값 안의 쉼표, 역슬래시, 줄바꿈을 글자 그대로 전달합니다.

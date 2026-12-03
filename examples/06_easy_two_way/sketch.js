@@ -1,6 +1,9 @@
 let serial;
 let sensor = 0;
 let label = '';
+let clickX = 0;
+let clickY = 0;
+let pressedKey = '';
 
 function setup() {
   const canvas = createCanvas(400, 300);
@@ -10,7 +13,9 @@ function setup() {
 }
 
 function draw() {
-  serial.readDatas(receiveData);
+  serial.updateDatas();
+  sensor = Number(serial.readDatas(1));
+  label = serial.readDatas(2);
   background(30);
   fill(255);
   textSize(17);
@@ -19,19 +24,23 @@ function draw() {
   text('a 키를 누르고 있는 동안 → 내장 LED 켜기', 20, 120);
 }
 
-function receiveData(numberText, labelText = '') {
-  sensor = int(numberText);
-  label = labelText;
-}
 
 function sendMouse() {
-  serial.sendData(mouseX, mouseY);
+  clickX = mouseX;
+  clickY = mouseY;
+  sendControls();
 }
 
 function keyPressed() {
-  serial.sendData(key);
+  pressedKey = key;
+  sendControls();
 }
 
 function keyReleased() {
-  serial.sendData('');
+  pressedKey = '';
+  sendControls();
+}
+
+function sendControls() {
+  serial.sendData(clickX, clickY, pressedKey);  // 1: X, 2: Y, 3: 키
 }

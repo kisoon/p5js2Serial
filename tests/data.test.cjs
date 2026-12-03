@@ -93,3 +93,26 @@ test('readDatas callback only receives complete valid packets, one per call', ()
   assert.equal(s.readDatas(receive), null);
   assert.deepEqual(packets, [['007', 'A', '조도, 센서'], ['1', 'B'], ['0'], ['']]);
 });
+
+test('one-based field reads share one packet until the next update', () => {
+  const s = new Serial();
+  assert.equal(s.updateDatas(), 0);
+  assert.equal(s.readDatas(1), '');
+  feed(s, '007,A,조도\\, 센서\r\n0\nbad\\q\n2,');
+  assert.equal(s.updateDatas(), 3);
+  assert.equal(s.readDatas(3), '조도, 센서');
+  assert.equal(s.readDatas(1), '007');
+  assert.equal(s.readDatas(2), 'A');
+  assert.equal(s.readDatas(2), 'A');
+  for (const position of [0, -1, 4, 1.5]) assert.equal(s.readDatas(position), '');
+  assert.equal(s.updateDatas(), 1);
+  assert.equal(s.readDatas(1), '0');
+  assert.equal(s.readDatas(2), '');
+  assert.equal(s.updateDatas(), 1); // malformed line
+  assert.equal(s.updateDatas(), 1); // partial next line
+  feed(s, '\n');
+  assert.equal(s.updateDatas(), 2);
+  assert.equal(s.readDatas(2), '');
+  s.clear();
+  assert.equal(s.readDatas(1), '');
+});

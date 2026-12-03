@@ -3,12 +3,8 @@
 
 const int LED_PIN = 9;   // ~ 표시가 있는 PWM 핀
 
-// 이 예제가 p5.js에서 받는 값
-struct ReceivedData {
-  int brightness = 0;
-};
-const ReceivedData& readDatas();
-void updateReceived(ReceivedData& received, int count, char* values[]);
+int updateDatas();
+String readDatas(int position);
 
 void setup() {
   Serial.begin(9600);
@@ -16,8 +12,9 @@ void setup() {
 }
 
 void loop() {
-  int brightness = readDatas().brightness;
-  analogWrite(LED_PIN, brightness);
+  updateDatas();
+  float brightness = readDatas(1).toFloat();
+  analogWrite(LED_PIN, (int)constrain(brightness, 0, 255));
 }
 
 // ── 통신 함수 · 작품을 바꿀 때는 위쪽 코드를 수정하세요 ──
@@ -85,21 +82,32 @@ bool readNumber(const char* text, double& value) {
   return end == endOfNumber && isfinite(value);
 }
 
-void updateReceived(ReceivedData& received, int count, char* values[]) {
+// 이 예제에서 사용할 수 있는 한 줄인지 확인합니다.
+bool validPacket(int count, char* values[]) {
   double value;
-  if (count == 1 && readNumber(values[0], value)) {
-    received.brightness = (int)constrain(value, 0, 255);
-  }
+  return count == 1 && readNumber(values[0], value);
 }
 
-// 한 번에 최대 한 줄을 읽고, 지금까지 받은 값을 돌려줍니다.
-const ReceivedData& readDatas() {
-  static ReceivedData received;
+// 승인된 한 줄의 텍스트를 다음 갱신까지 보관합니다.
+char savedPacket[161];
+const char* savedValues[8];
+int savedCount = 0;
+
+int updateDatas() {
   char* line = readSerialLine();
-  if (line) {
-    char* values[8];
-    int count = splitValues(line, values, 8);
-    if (count > 0) updateReceived(received, count, values);
+  if (!line) return savedCount;
+  size_t size = strlen(line) + 1;
+  char* values[8];
+  int count = splitValues(line, values, 8);
+  if (validPacket(count, values)) {
+    memcpy(savedPacket, line, size);
+    for (int i = 0; i < count; ++i) savedValues[i] = savedPacket + (values[i] - line);
+    savedCount = count;
   }
-  return received;
+  return savedCount;
+}
+
+String readDatas(int position) {
+  if (position < 1 || position > savedCount) return "";
+  return savedValues[position - 1];
 }

@@ -1,10 +1,12 @@
 #pragma once
+#include <cstdlib>
 #include <string>
 #include <sstream>
 #include <stddef.h>
 class String {
  std::string value;
  public: String(const char* text):value(text){} const char* c_str() const { return value.c_str(); }
+ float toFloat() const { return std::strtof(value.c_str(), nullptr); }
  bool operator==(const char* text) const { return value == text; }
 };
 class Stream {

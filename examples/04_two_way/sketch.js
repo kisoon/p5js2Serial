@@ -18,7 +18,9 @@ function setup() {
 }
 
 function draw() {
-  serial.readDatas(receiveData);
+  serial.updateDatas();
+  pot = Number(serial.readDatas(1));
+  button = Number(serial.readDatas(2));
   background(17);
 
   // 가변저항 → 공의 x 위치, 버튼 → 공 색깔
@@ -43,10 +45,6 @@ function draw() {
   }
 }
 
-function receiveData(potText, buttonText = '0') {
-  pot = int(potText);
-  button = int(buttonText);
-}
 
 // ---------- 보내기 ----------
 // 캔버스를 클릭할 때마다 LED 켜기 ↔ 끄기
